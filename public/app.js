@@ -827,10 +827,12 @@ function renderFffBlock(projects) {
       const tip = [title, p.program, amount ? `Dotierung: ${amount}` : '', p.grantDoi || p.grantId]
         .filter(Boolean)
         .join(' · ');
+      const externalIcon =
+        '<svg class="detail-fff-external" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.5 2.75a.75.75 0 0 1 0-1.5H13.25A.75.75 0 0 1 14 2v6.75a.75.75 0 0 1-1.5 0V3.56L3.28 12.78a.75.75 0 1 1-1.06-1.06L11.44 2.5H6.5z"/><path fill="currentColor" d="M3.5 4.25A.75.75 0 0 0 2.75 5v7.75c0 .69.56 1.25 1.25 1.25H11.75a.75.75 0 0 0 0-1.5H4.25V5A.75.75 0 0 0 3.5 4.25z"/></svg>';
       const body = rest
         ? `<span class="detail-fff-brand">FWF</span><span class="detail-fff-sep"> · </span><span class="detail-fff-rest">${escapeHtml(rest)}</span>`
         : `<span class="detail-fff-brand">FWF</span>`;
-      return `<a class="detail-fff-line" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tip)}">${body}</a>`;
+      return `<a class="detail-fff-line" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tip || 'Quelle öffnen')}">${body}${externalIcon}<span class="detail-social-sr"> (öffnet Quelle)</span></a>`;
     })
     .join('');
   return `<div class="detail-fff-block"><div class="detail-fff-list">${lines}</div></div>`;
