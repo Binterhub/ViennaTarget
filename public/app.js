@@ -90,8 +90,6 @@ const el = {
   socialPreviewCopy: document.getElementById('social-preview-copy'),
   pubsPreview: document.getElementById('pubs-preview'),
   pubsPreviewClose: document.getElementById('pubs-preview-close'),
-  pubsPreviewTitle: document.getElementById('pubs-preview-title'),
-  pubsPreviewSub: document.getElementById('pubs-preview-sub'),
   pubsPreviewList: document.getElementById('pubs-preview-list'),
 };
 
@@ -464,24 +462,28 @@ async function ensureRelatedForEvoids(evoids, { force = false } = {}) {
   }
 }
 
-/** Patch Profile pubs + h-Index meta after related-data arrives. */
+/** Patch left-aligned pubs + h-Index row after related-data arrives. */
 function syncPubsLinkInOpenDetail(evoid) {
   if (!el.doctorDetailFields || !state.openEvoid) return;
   const key = text(evoid || state.openEvoid).trim();
   if (!key || text(state.openEvoid) !== key) return;
-  const socials = el.doctorDetailFields.querySelector('.detail-socials dd.detail-social-list');
-  if (!socials) return;
   const doc = findDoctorByEvoid(key);
   const count = pubmedItemsForEvoid(key).length;
   const hi = doc ? hindexNumber(doc) : null;
-  const html = renderProfileMeta(key, count, hi);
-  const existing = socials.querySelector('.detail-profile-meta');
+  const meta = renderProfileMeta(key, count, hi);
+  const html = meta ? `<div class="detail-profile-meta-row">${meta}</div>` : '';
+  const existing = el.doctorDetailFields.querySelector('.detail-profile-meta-row');
   if (!html) {
     if (existing) existing.remove();
     return;
   }
-  if (existing) existing.outerHTML = html;
-  else socials.insertAdjacentHTML('beforeend', html);
+  if (existing) {
+    existing.outerHTML = html;
+    return;
+  }
+  const socials = el.doctorDetailFields.querySelector('.detail-socials');
+  if (socials) socials.insertAdjacentHTML('afterend', html);
+  else el.doctorDetailFields.insertAdjacentHTML('afterbegin', html);
 }
 
 function relatedStatusLabel(source) {
@@ -603,12 +605,12 @@ function renderPubsLink(evoid, count) {
   return `<button type="button" class="detail-pubs-link" data-open-pubs="${escapeHtml(text(evoid))}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
 }
 
-/** Compact Profile meta: "{n} Publikationen" with small h-Index beside it. */
+/** Compact meta: "{n} Publikationen" with small "h-Index:" beside it. */
 function renderProfileMeta(evoid, pubmedCount, hIndex) {
   const pubs = renderPubsLink(evoid, pubmedCount);
   const hi =
     hIndex != null && Number.isFinite(hIndex)
-      ? `<span class="detail-hindex-chip" title="Quelle: Scopus">h-Index ${escapeHtml(String(hIndex))}</span>`
+      ? `<span class="detail-hindex-chip" title="Quelle: Scopus">h-Index: ${escapeHtml(String(hIndex))}</span>`
       : '';
   if (!pubs && !hi) return '';
   const sep = pubs && hi ? `<span class="detail-profile-meta-sep" aria-hidden="true">·</span>` : '';
@@ -639,19 +641,7 @@ function openPubsPreview(evoid) {
 
   closeSocialPreview();
 
-  const doc = findDoctorByEvoid(key);
-  const name = doc
-    ? [doc.title, doc.firstname, doc.lastname].map((v) => text(v).trim()).filter(Boolean).join(' ')
-    : '';
-  if (el.pubsPreviewTitle) {
-    el.pubsPreviewTitle.textContent = 'Publikationen';
-  }
-  if (el.pubsPreviewSub) {
-    el.pubsPreviewSub.textContent = name
-      ? `${items.length} · ${name} · neueste zuerst`
-      : `${items.length} · neueste zuerst`;
-  }
-
+  // Pane shows PubMed logo + publication list only (name stays in person details).
   el.pubsPreviewList.innerHTML = items
     .map((item) => {
       const href = pubmedHref(item);
@@ -1847,7 +1837,7 @@ async function openDoctorDetail(doc) {
   const evoidKey = doctorKey(doc);
   const pubmedCount = pubmedItemsForEvoid(evoidKey).length;
   const profileMeta = renderProfileMeta(evoidKey, pubmedCount, hindexNumber(doc));
-  if (socialLinks.length || isSv || profileMeta) {
+  if (socialLinks.length || isSv) {
     const ordered = sortSocialLinksForProfile(socialLinks);
     const openAlexHasAwards = resolvedOpenAlexHasAwards(doc);
     const icons = [
@@ -1863,8 +1853,12 @@ async function openDoctorDetail(doc) {
       ? `<div class="detail-social-icons">${icons}</div>`
       : '';
     rows.push(
-      `<div class="detail-socials"><dt>Profile</dt><dd class="detail-social-list">${iconsHtml}${profileMeta}</dd></div>`
+      `<div class="detail-socials"><dt>Profile</dt><dd class="detail-social-list">${iconsHtml}</dd></div>`
     );
+  }
+  // Publikationen + h-Index: own left-aligned row (not nested under Profile icons).
+  if (profileMeta) {
+    rows.push(`<div class="detail-profile-meta-row">${profileMeta}</div>`);
   }
   // FFF sits below Profile (and the photo/header above) as its own readable block with amounts.
   if (fffBlock) rows.push(fffBlock);

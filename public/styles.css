@@ -1174,8 +1174,7 @@ td.empty {
   margin: 0.1rem 0 0;
 }
 
-.social-preview-title,
-.pubs-preview-title {
+.social-preview-title {
   margin: 0;
   font-family: var(--detail-serif);
   font-size: 1.2rem;
@@ -1184,14 +1183,8 @@ td.empty {
   line-height: 1.2;
 }
 
-.pubs-preview-sub {
-  margin: 0;
-  font-size: 0.86rem;
-  color: var(--muted);
-}
-
 .pubs-preview-list {
-  margin: 0.35rem 0 0;
+  margin: 0.15rem 0 0;
   padding: 0;
   list-style: none;
   display: grid;
@@ -1233,12 +1226,21 @@ td.empty {
   line-height: 1.35;
 }
 
+.doctor-detail-fields > .detail-profile-meta-row {
+  display: block;
+  grid-column: 1 / -1;
+  border-bottom: 1px solid #e4eeec;
+  padding: 0.35rem 0 0.55rem;
+  text-align: left;
+}
+
 .detail-profile-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: flex-start;
   gap: 0.35rem 0.45rem;
-  margin-top: 0.35rem;
+  margin: 0;
 }
 
 .detail-pubs-link {
