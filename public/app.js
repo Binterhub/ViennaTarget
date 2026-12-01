@@ -875,7 +875,7 @@ function renderFffBlock(projects) {
         .filter(Boolean)
         .join(' · ');
       const externalIcon =
-        '<svg class="detail-fff-external" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M6.5 2.75a.75.75 0 0 1 0-1.5H13.25A.75.75 0 0 1 14 2v6.75a.75.75 0 0 1-1.5 0V3.56L3.28 12.78a.75.75 0 1 1-1.06-1.06L11.44 2.5H6.5z"/><path fill="currentColor" d="M3.5 4.25A.75.75 0 0 0 2.75 5v7.75c0 .69.56 1.25 1.25 1.25H11.75a.75.75 0 0 0 0-1.5H4.25V5A.75.75 0 0 0 3.5 4.25z"/></svg>';
+        '<svg class="detail-fff-external" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5.75 1.5a.9.9 0 0 1 0-1.8h8.55c.5 0 .9.4.9.9v8.55a.9.9 0 0 1-1.8 0V2.77L2.39 13.03a.9.9 0 1 1-1.27-1.27L11.53 1.5H5.75z"/><path fill="currentColor" d="M2.75 3.6A.9.9 0 0 0 1.85 4.5v8.2c0 .94.76 1.7 1.7 1.7h8.2a.9.9 0 0 0 0-1.8H3.65V4.5A.9.9 0 0 0 2.75 3.6z"/></svg>';
       const body = rest
         ? `<span class="detail-fff-brand">FWF</span><span class="detail-fff-sep"> · </span><span class="detail-fff-rest">${escapeHtml(rest)}</span>`
         : `<span class="detail-fff-brand">FWF</span>`;
