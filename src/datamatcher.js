@@ -108,17 +108,20 @@ class DataMatcherClient {
   }
 
   normalizePage(body) {
-    // Post-DB-change: many successful searches return a raw array.
+    // Default / empty: raw JSON array of doctors (or []).
     if (Array.isArray(body)) {
-      return { results: body, resultCount: body.length };
+      return { results: body, resultCount: body.length, enrichment: null };
     }
+    // includeRelatedData=true with ≥1 match: { results, enrichment }.
     if (body && typeof body === 'object') {
       const results = Array.isArray(body.results) ? body.results : [];
       const resultCount =
         typeof body.resultCount === 'number' ? body.resultCount : results.length;
-      return { results, resultCount, raw: body };
+      const enrichment =
+        body.enrichment && typeof body.enrichment === 'object' ? body.enrichment : null;
+      return { results, resultCount, enrichment, raw: body };
     }
-    return { results: [], resultCount: 0 };
+    return { results: [], resultCount: 0, enrichment: null };
   }
 
   /**
@@ -149,9 +152,15 @@ class DataMatcherClient {
     return jobs;
   }
 
-  async searchPageWithPayload(payload, skip, take, { retried = false } = {}) {
+  async searchPageWithPayload(
+    payload,
+    skip,
+    take,
+    { retried = false, includeRelatedData = false } = {}
+  ) {
     const token = await this.getToken();
-    const url = `${config.apiUrl}/api/doctorsearch?skip=${skip}&take=${take}`;
+    const related = includeRelatedData ? '&includeRelatedData=true' : '';
+    const url = `${config.apiUrl}/api/doctorsearch?skip=${skip}&take=${take}${related}`;
 
     let response;
     try {
@@ -179,7 +188,10 @@ class DataMatcherClient {
 
     if (response.status === 401 && !retried) {
       await this.getToken({ force: true });
-      return this.searchPageWithPayload(payload, skip, take, { retried: true });
+      return this.searchPageWithPayload(payload, skip, take, {
+        retried: true,
+        includeRelatedData,
+      });
     }
 
     if (!response.ok) {
@@ -233,8 +245,42 @@ class DataMatcherClient {
   }
 
   /**
+   * Enrich only the given EvoIDs (current UI page) via includeRelatedData=true.
+   * Does not pull the full Fokus/Austria corpus — evoid filter only.
+   * @param {Array<string|number>} evoids
+   */
+  async fetchRelatedForEvoids(evoids) {
+    const ids = [
+      ...new Set(
+        (evoids || [])
+          .map((id) => String(id == null ? '' : id).trim())
+          .filter((id) => /^\d+$/.test(id))
+      ),
+    ];
+    if (!ids.length) {
+      return { doctors: [], enrichment: null, total: 0 };
+    }
+    // Cap to DataMatcher take max (500) and a sane page size for related queries.
+    const take = Math.min(ids.length, 500, config.pageSize || 500);
+    const pageIds = ids.slice(0, take);
+    const payload = [{ country: config.country, evoid: pageIds.join(',') }];
+    const page = await this.searchPageWithPayload(payload, 0, take, {
+      includeRelatedData: true,
+    });
+    const doctors = (page.results || []).map((row) => normalizeDoctorRow(row));
+    return {
+      doctors,
+      enrichment: page.enrichment || null,
+      total: doctors.length,
+      requested: pageIds.length,
+      fetchedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
    * Pull only HCPs with Fokus Additivfach (Zusatzfach) Neonatologie und Pädiatrische Intensivmedizin.
    * Dedupes by evoid and re-checks additionalspecialization client-side.
+   * Related data is NOT loaded here — use fetchRelatedForEvoids for the current page.
    */
   async fetchAllFocusDoctors() {
     // Fresh auth each corpus pull so we never reuse a long-lived session against a stale edge.
@@ -296,11 +342,15 @@ function hasFocusAdditivfach(doc) {
     .some((part) => aliases.some((alias) => part === alias || part.includes(alias)));
 }
 
+function asRelatedArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
 function normalizeDoctorRow(row) {
   // Pass name/specialty strings through unchanged (including intentional canaries).
   // Only coerce null/undefined → '' so the UI never sees nullish text fields.
   const pass = (v) => (v == null ? '' : v);
-  return {
+  const out = {
     ...row,
     title: pass(row.title),
     firstname: pass(row.firstname),
@@ -310,6 +360,19 @@ function normalizeDoctorRow(row) {
     additionalspecialization: pass(row.additionalspecialization),
     country: pass(row.country),
   };
+  // When includeRelatedData is on, keep arrays; otherwise omit so extras UI stays clean.
+  if (
+    Object.prototype.hasOwnProperty.call(row, 'pubmed') ||
+    Object.prototype.hasOwnProperty.call(row, 'youtube') ||
+    Object.prototype.hasOwnProperty.call(row, 'wko') ||
+    Object.prototype.hasOwnProperty.call(row, 'tvpress')
+  ) {
+    out.pubmed = asRelatedArray(row.pubmed);
+    out.youtube = asRelatedArray(row.youtube);
+    out.wko = asRelatedArray(row.wko);
+    out.tvpress = asRelatedArray(row.tvpress);
+  }
+  return out;
 }
 
 function detectOptionalFields(doctors) {

@@ -32,6 +32,10 @@ const state = {
   openEvoid: null,
   /** When h-Index presence filter is on: { sortKey, sortDir } to restore later. */
   sortBeforeHindex: null,
+  /** Related-data enrichment keyed by evoid (pubmed/youtube/wko/tvpress + enrichment status). */
+  relatedByEvoid: new Map(),
+  relatedEnrichment: null,
+  relatedInflight: null,
 };
 
 const el = {
@@ -142,10 +146,17 @@ const DETAIL_OMITTED_KEYS = [
   'wahlarzt',
   'WahlArzt',
   'wahlarztflag',
+  // Related-data collections are rendered in their own section.
+  'pubmed',
+  'youtube',
+  'wko',
+  'tvpress',
 ];
 const DETAIL_OMITTED_KEY_SET = new Set(
   DETAIL_OMITTED_KEYS.map((k) => k.toLocaleLowerCase('en-US'))
 );
+
+const RELATED_PREVIEW_LIMIT = 5;
 
 function sourceTipText(sourceLabel) {
   return `Quelle: ${sourceLabel}`;
@@ -370,6 +381,160 @@ async function fetchFffProjects(orcid) {
   } catch {
     return [];
   }
+}
+
+function emptyRelatedPayload() {
+  return { pubmed: [], youtube: [], wko: [], tvpress: [] };
+}
+
+/**
+ * Enrich only the current page's EvoIDs via server proxy (includeRelatedData=true).
+ * Caches per evoid; skips ids already loaded.
+ */
+async function ensureRelatedForEvoids(evoids) {
+  const ids = [
+    ...new Set(
+      (evoids || [])
+        .map((id) => text(id).trim())
+        .filter((id) => /^\d+$/.test(id) && !state.relatedByEvoid.has(id))
+    ),
+  ];
+  if (!ids.length) return;
+
+  const run = (async () => {
+    try {
+      const res = await fetch('/api/doctors/related', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ evoids: ids }),
+      });
+      if (res.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+      if (!res.ok) {
+        // Mark requested ids as empty so we do not hammer the API on every page redraw.
+        ids.forEach((id) => {
+          if (!state.relatedByEvoid.has(id)) state.relatedByEvoid.set(id, emptyRelatedPayload());
+        });
+        return;
+      }
+      const data = await res.json();
+      if (data && data.enrichment) state.relatedEnrichment = data.enrichment;
+      const doctors = Array.isArray(data.doctors) ? data.doctors : [];
+      const seen = new Set();
+      for (const row of doctors) {
+        const key = text(row && row.evoid).trim();
+        if (!key) continue;
+        seen.add(key);
+        state.relatedByEvoid.set(key, {
+          pubmed: Array.isArray(row.pubmed) ? row.pubmed : [],
+          youtube: Array.isArray(row.youtube) ? row.youtube : [],
+          wko: Array.isArray(row.wko) ? row.wko : [],
+          tvpress: Array.isArray(row.tvpress) ? row.tvpress : [],
+        });
+      }
+      ids.forEach((id) => {
+        if (!seen.has(id) && !state.relatedByEvoid.has(id)) {
+          state.relatedByEvoid.set(id, emptyRelatedPayload());
+        }
+      });
+    } catch {
+      ids.forEach((id) => {
+        if (!state.relatedByEvoid.has(id)) state.relatedByEvoid.set(id, emptyRelatedPayload());
+      });
+    }
+  })();
+
+  state.relatedInflight = run;
+  try {
+    await run;
+  } finally {
+    if (state.relatedInflight === run) state.relatedInflight = null;
+  }
+}
+
+function relatedStatusLabel(source) {
+  const status = state.relatedEnrichment && state.relatedEnrichment[source];
+  if (status === 'failed') return ' (Abruf fehlgeschlagen)';
+  return '';
+}
+
+function renderRelatedLinkItem(href, title, meta) {
+  const label = text(title).trim() || text(href).trim() || 'Eintrag';
+  const metaHtml = meta ? `<span class="detail-related-meta">${escapeHtml(meta)}</span>` : '';
+  if (href) {
+    return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${metaHtml}</li>`;
+  }
+  return `<li><span>${escapeHtml(label)}</span>${metaHtml}</li>`;
+}
+
+function renderRelatedSourceBlock(label, sourceKey, items, mapItem) {
+  const list = Array.isArray(items) ? items : [];
+  const status = relatedStatusLabel(sourceKey);
+  if (!list.length && !status) return '';
+  if (!list.length && status) {
+    return `<div class="detail-related-source"><h4>${escapeHtml(label)}${escapeHtml(status)}</h4></div>`;
+  }
+  const shown = list.slice(0, RELATED_PREVIEW_LIMIT);
+  const more = list.length - shown.length;
+  const lis = shown.map(mapItem).join('');
+  const moreHtml =
+    more > 0
+      ? `<p class="detail-related-more">+${more} weitere</p>`
+      : '';
+  return `<div class="detail-related-source"><h4>${escapeHtml(label)} <span class="detail-related-count">${list.length}</span></h4><ul class="detail-related-list">${lis}</ul>${moreHtml}</div>`;
+}
+
+/**
+ * Compact related-data section for person detail (below Profile / FWF).
+ * Empty sources are omitted; failed enrichment shows a short note.
+ */
+function renderRelatedBlock(evoid) {
+  const key = text(evoid).trim();
+  const related = key ? state.relatedByEvoid.get(key) : null;
+  if (!related) return '';
+  const blocks = [
+    renderRelatedSourceBlock('PubMed', 'pubmed', related.pubmed, (item) =>
+      renderRelatedLinkItem(
+        item && (item.url || item.URL),
+        item && (item.title || item.Title),
+        [item && (item.journalFull || item.JournalFull), item && (item.datePublished || item.DatePublished)]
+          .map((v) => text(v).trim())
+          .filter(Boolean)
+          .join(' · ')
+      )
+    ),
+    renderRelatedSourceBlock('YouTube', 'youtube', related.youtube, (item) =>
+      renderRelatedLinkItem(
+        item && (item.url || item.URL),
+        item && (item.title || item.Title),
+        item && item.views != null ? `${Number(item.views).toLocaleString('de-AT')} Views` : ''
+      )
+    ),
+    renderRelatedSourceBlock('WKO', 'wko', related.wko, (item) =>
+      renderRelatedLinkItem(
+        item && (item.url || item.URL),
+        item && (item.name || item.Name),
+        [item && (item.type || item.Type), item && (item.city || item.City)]
+          .map((v) => text(v).trim())
+          .filter(Boolean)
+          .join(' · ')
+      )
+    ),
+    renderRelatedSourceBlock('TV / Presse', 'tvpress', related.tvpress, (item) =>
+      renderRelatedLinkItem(
+        item && (item.url || item.URL),
+        item && (item.title || item.Title),
+        item && (item.description || item.Description)
+          ? text(item.description || item.Description).slice(0, 80)
+          : ''
+      )
+    ),
+  ].filter(Boolean);
+  if (!blocks.length) return '';
+  return `<div class="detail-related-block"><div class="detail-related-heading">Verwandte Daten</div>${blocks.join('')}</div>`;
 }
 
 function formatFffAmount(amount) {
@@ -1410,9 +1575,12 @@ async function openDoctorDetail(doc) {
 
   // Resolve a real OpenAlex A-id when the API stored a name (or nothing usable).
   await resolveOpenAlexAuthorId(doc);
+  // Related data for this EvoID (page enrichment cache; fetch if missing).
+  await ensureRelatedForEvoids([doctorKey(doc)]);
   // FFF / FWF Forschungsradar projects for this ORCID (server proxy).
   const fffProjects = await fetchFffProjects(doctorOrcid(doc));
   const fffBlock = renderFffBlock(fffProjects);
+  const relatedBlock = renderRelatedBlock(doctorKey(doc));
 
   const titleParts = [
     pickDoctorField(doc, ['title', 'Title']).value,
@@ -1553,6 +1721,8 @@ async function openDoctorDetail(doc) {
   }
   // FFF sits below Profile (and the photo/header above) as its own readable block with amounts.
   if (fffBlock) rows.push(fffBlock);
+  // PubMed / YouTube / WKO / TVPress — only when enrichment returned items.
+  if (relatedBlock) rows.push(relatedBlock);
 
   el.doctorDetailFields.innerHTML = rows.join('') || '<div><dt>–</dt><dd class="doctor-detail-empty">Keine Felder</dd></div>';
   state.openEvoid = doctorKey(doc);
@@ -1582,6 +1752,24 @@ function renderTable() {
 
   const start = (state.page - 1) * state.pageSize;
   const pageRows = state.filtered.slice(start, start + state.pageSize);
+
+  // Enrich only the current page (includeRelatedData) — fire-and-forget; detail awaits cache.
+  const pageEvoids = pageRows.map((d) => doctorKey(d)).filter(Boolean);
+  if (pageEvoids.length) {
+    ensureRelatedForEvoids(pageEvoids).then(() => {
+      // Soft-update related section if that doctor is already open (avoid full detail re-open).
+      if (!state.openEvoid || !el.doctorDetailFields) return;
+      if (!pageEvoids.includes(text(state.openEvoid))) return;
+      const block = renderRelatedBlock(state.openEvoid);
+      const existing = el.doctorDetailFields.querySelector('.detail-related-block');
+      if (!block) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) existing.outerHTML = block;
+      else el.doctorDetailFields.insertAdjacentHTML('beforeend', block);
+    });
+  }
 
   el.resultsSummary.textContent =
     total === 0

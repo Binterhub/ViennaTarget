@@ -215,6 +215,60 @@ app.get('/api/doctors', apiLimiter, requireAuth, async (_req, res) => {
   }
 });
 
+/**
+ * Related-data enrichment for the current UI page only.
+ * POST /api/doctors/related  { "evoids": ["1989381", ...] }
+ * Proxies DataMatcher doctorsearch?includeRelatedData=true with an evoid filter —
+ * never pulls the full Austria / Fokus corpus.
+ */
+app.post('/api/doctors/related', apiLimiter, requireAuth, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  if (!hasApiCredentials()) {
+    return res.status(503).json({
+      success: false,
+      doctors: [],
+      enrichment: null,
+      total: 0,
+      error: 'DataMatcherAPI ist nicht konfiguriert.',
+    });
+  }
+  const raw = req.body && Array.isArray(req.body.evoids) ? req.body.evoids : [];
+  const evoids = raw
+    .map((id) => String(id == null ? '' : id).trim())
+    .filter((id) => /^\d+$/.test(id))
+    .slice(0, 100);
+  if (!evoids.length) {
+    return res.status(400).json({
+      success: false,
+      doctors: [],
+      enrichment: null,
+      total: 0,
+      error: 'evoids fehlt oder ist ungültig.',
+    });
+  }
+  try {
+    const data = await client.fetchRelatedForEvoids(evoids);
+    return res.json({
+      success: true,
+      doctors: data.doctors,
+      enrichment: data.enrichment,
+      total: data.total,
+      requested: data.requested,
+      fetchedAt: data.fetchedAt,
+      error: null,
+    });
+  } catch (err) {
+    const status = err.status || 502;
+    return res.status(status).json({
+      success: false,
+      doctors: [],
+      enrichment: null,
+      total: 0,
+      error: err.message || 'Related-Data Abfrage fehlgeschlagen.',
+    });
+  }
+});
+
 const publicDir = path.join(__dirname, 'public');
 
 // Public assets for login + shared static files
