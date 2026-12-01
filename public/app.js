@@ -164,7 +164,8 @@ const DETAIL_OMITTED_KEY_SET = new Set(
   DETAIL_OMITTED_KEYS.map((k) => k.toLocaleLowerCase('en-US'))
 );
 
-const RELATED_PREVIEW_LIMIT = 5;
+/** Initial visible items for YouTube / Medienpräsenz / PubMed (and WKO); rest via „weitere“. */
+const RELATED_PREVIEW_LIMIT = 3;
 
 function sourceTipText(sourceLabel) {
   return `Quelle: ${sourceLabel}`;
@@ -495,13 +496,33 @@ function relatedStatusLabel(source) {
   return '';
 }
 
-function renderRelatedLinkItem(href, title, meta) {
+function renderRelatedLinkItem(href, title, meta, { extra = false } = {}) {
   const label = text(title).trim() || text(href).trim() || 'Eintrag';
   const metaHtml = meta ? `<span class="detail-related-meta">${escapeHtml(meta)}</span>` : '';
+  const extraAttrs = extra ? ' class="is-extra" hidden' : '';
   if (href) {
-    return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${metaHtml}</li>`;
+    return `<li${extraAttrs}><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${metaHtml}</li>`;
   }
-  return `<li><span>${escapeHtml(label)}</span>${metaHtml}</li>`;
+  return `<li${extraAttrs}><span>${escapeHtml(label)}</span>${metaHtml}</li>`;
+}
+
+function renderWeitereButton(moreCount, className) {
+  if (!(moreCount > 0)) return '';
+  return `<button type="button" class="${escapeHtml(className)}" data-expand-list aria-expanded="false">+${moreCount} weitere</button>`;
+}
+
+function expandCollapsedList(btn) {
+  if (!btn) return;
+  const root =
+    btn.closest('.detail-related-source') ||
+    btn.closest('.pubs-preview-panel') ||
+    btn.parentElement;
+  if (!root) return;
+  root.querySelectorAll('.is-extra[hidden]').forEach((node) => {
+    node.hidden = false;
+    node.classList.remove('is-extra');
+  });
+  btn.remove();
 }
 
 function renderRelatedSourceBlock(label, sourceKey, items, mapItem) {
@@ -511,11 +532,11 @@ function renderRelatedSourceBlock(label, sourceKey, items, mapItem) {
   if (!list.length && status) {
     return `<div class="detail-related-source"><h4>${escapeHtml(label)}${escapeHtml(status)}</h4></div>`;
   }
-  const shown = list.slice(0, RELATED_PREVIEW_LIMIT);
-  const more = list.length - shown.length;
-  const lis = shown.map(mapItem).join('');
-  const moreHtml =
-    more > 0 ? `<p class="detail-related-more">+${more} weitere</p>` : '';
+  const more = Math.max(0, list.length - RELATED_PREVIEW_LIMIT);
+  const lis = list
+    .map((item, index) => mapItem(item, { extra: index >= RELATED_PREVIEW_LIMIT }))
+    .join('');
+  const moreHtml = renderWeitereButton(more, 'detail-related-more');
   return `<div class="detail-related-source"><h4>${escapeHtml(label)} <span class="detail-related-count">${list.length}</span></h4><ul class="detail-related-list">${lis}</ul>${moreHtml}</div>`;
 }
 
@@ -529,30 +550,33 @@ function renderRelatedBlock(evoid) {
   const related = key ? state.relatedByEvoid.get(key) : null;
   if (!related) return '';
   const blocks = [
-    renderRelatedSourceBlock('YouTube', 'youtube', related.youtube, (item) =>
+    renderRelatedSourceBlock('YouTube', 'youtube', related.youtube, (item, opts) =>
       renderRelatedLinkItem(
         item && (item.url || item.URL),
         item && (item.title || item.Title),
-        item && item.views != null ? `${Number(item.views).toLocaleString('de-AT')} Views` : ''
+        item && item.views != null ? `${Number(item.views).toLocaleString('de-AT')} Views` : '',
+        opts
       )
     ),
-    renderRelatedSourceBlock('WKO', 'wko', related.wko, (item) =>
+    renderRelatedSourceBlock('WKO', 'wko', related.wko, (item, opts) =>
       renderRelatedLinkItem(
         item && (item.url || item.URL),
         item && (item.name || item.Name),
         [item && (item.type || item.Type), item && (item.city || item.City)]
           .map((v) => text(v).trim())
           .filter(Boolean)
-          .join(' · ')
+          .join(' · '),
+        opts
       )
     ),
-    renderRelatedSourceBlock('Medienpräsenz (Presse, TV)', 'tvpress', related.tvpress, (item) =>
+    renderRelatedSourceBlock('Medienpräsenz (Presse, TV)', 'tvpress', related.tvpress, (item, opts) =>
       renderRelatedLinkItem(
         item && (item.url || item.URL),
         item && (item.title || item.Title),
         item && (item.description || item.Description)
           ? text(item.description || item.Description).slice(0, 80)
-          : ''
+          : '',
+        opts
       )
     ),
   ].filter(Boolean);
@@ -645,8 +669,10 @@ function openPubsPreview(evoid) {
   closeSocialPreview();
 
   // Pane shows PubMed logo + publication list only (name stays in person details).
+  // First 3 visible; „weitere“ expands the rest (same pattern as YouTube / Medienpräsenz).
+  const more = Math.max(0, items.length - RELATED_PREVIEW_LIMIT);
   el.pubsPreviewList.innerHTML = items
-    .map((item) => {
+    .map((item, index) => {
       const href = pubmedHref(item);
       // Strip [ ] for display only — PubMed URL stays unchanged.
       const title =
@@ -658,12 +684,22 @@ function openPubsPreview(evoid) {
         .filter(Boolean)
         .join(' · ');
       const metaHtml = meta ? `<span class="pubs-preview-meta">${escapeHtml(meta)}</span>` : '';
+      const extraClass = index >= RELATED_PREVIEW_LIMIT ? ' is-extra' : '';
+      const extraHidden = index >= RELATED_PREVIEW_LIMIT ? ' hidden' : '';
       if (!href) {
-        return `<li class="pubs-preview-item"><span>${escapeHtml(title)}</span>${metaHtml}</li>`;
+        return `<li class="pubs-preview-item${extraClass}"${extraHidden}><span>${escapeHtml(title)}</span>${metaHtml}</li>`;
       }
-      return `<li class="pubs-preview-item"><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>${metaHtml}</li>`;
+      return `<li class="pubs-preview-item${extraClass}"${extraHidden}><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>${metaHtml}</li>`;
     })
     .join('');
+
+  const panel = el.pubsPreview.querySelector('.pubs-preview-panel');
+  if (panel) {
+    panel.querySelectorAll('[data-expand-list]').forEach((node) => node.remove());
+    if (more > 0) {
+      panel.insertAdjacentHTML('beforeend', renderWeitereButton(more, 'pubs-preview-more'));
+    }
+  }
 
   el.pubsPreview.hidden = false;
   setPubsPreviewLayoutOpen(true);
@@ -2264,6 +2300,12 @@ function bindEvents() {
     });
   }
   function onSocialPreviewClick(event) {
+    const expandBtn = event.target.closest('[data-expand-list]');
+    if (expandBtn) {
+      event.preventDefault();
+      expandCollapsedList(expandBtn);
+      return;
+    }
     const pubsBtn = event.target.closest('[data-open-pubs]');
     if (pubsBtn) {
       event.preventDefault();
@@ -2285,6 +2327,14 @@ function bindEvents() {
 
   if (el.doctorDetailFields) {
     el.doctorDetailFields.addEventListener('click', onSocialPreviewClick);
+  }
+  if (el.pubsPreview) {
+    el.pubsPreview.addEventListener('click', (event) => {
+      const expandBtn = event.target.closest('[data-expand-list]');
+      if (!expandBtn) return;
+      event.preventDefault();
+      expandCollapsedList(expandBtn);
+    });
   }
   if (el.btnProduktinfo) {
     el.btnProduktinfo.href = PRODUKTINFO_FACHINFO_URL;
