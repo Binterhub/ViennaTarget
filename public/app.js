@@ -2285,7 +2285,8 @@ function renderTable() {
   el.pageNext.disabled = state.page >= pages;
 
   const hindexMode = isHindexFilterActive();
-  const colCount = 5 + (hindexMode ? 1 : 2) + (state.fields.postalCode ? 1 : 0);
+  // Title + Vorname + Nachname + Hauptfach + (h-Index | Zusatzfach+Ort) + optional PLZ
+  const colCount = 4 + (hindexMode ? 1 : 2) + (state.fields.postalCode ? 1 : 0);
 
   if (pageRows.length === 0) {
     el.tbody.innerHTML = `<tr><td colspan="${colCount}" class="empty">Keine Einträge gefunden.</td></tr>`;
@@ -2297,7 +2298,6 @@ function renderTable() {
       const id = escapeHtml(doctorKey(d));
       const lastname = escapeHtml(text(d.lastname));
       const cells = [
-        `<td class="cell-evoid">${escapeHtml(text(d.evoid))}</td>`,
         `<td class="cell-title">${escapeHtml(text(d.title))}</td>`,
         `<td class="cell-firstname">${escapeHtml(text(d.firstname))}</td>`,
         `<td class="cell-lastname"><button type="button" class="lastname-link" data-open-doctor="${id}">${lastname || '–'}</button></td>`,
@@ -2370,7 +2370,7 @@ async function loadDoctors({ refresh = false } = {}) {
   );
   // Keep existing rows visible during refresh so a failed reload cannot blank the UI.
   if (!hadDoctors) {
-    el.tbody.innerHTML = `<tr><td colspan="7" class="empty">Daten werden geladen — bitte warten…</td></tr>`;
+    el.tbody.innerHTML = `<tr><td colspan="6" class="empty">Daten werden geladen — bitte warten…</td></tr>`;
   }
   if (el.resultsSummary && !hadDoctors) {
     el.resultsSummary.textContent = 'Lade Ärztedaten von DataMatcherAPI…';
@@ -2394,7 +2394,7 @@ async function loadDoctors({ refresh = false } = {}) {
       if (!hadDoctors) {
         state.doctors = [];
         state.filtered = [];
-        el.tbody.innerHTML = `<tr><td colspan="7" class="empty">${escapeHtml(data.error || 'Keine Daten')}</td></tr>`;
+        el.tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(data.error || 'Keine Daten')}</td></tr>`;
         el.lastUpdated.textContent = formatUpdated(null);
       } else {
         refreshView();
@@ -2451,7 +2451,7 @@ async function loadDoctors({ refresh = false } = {}) {
       showBanner('Netzwerkfehler — bestehende Daten bleiben sichtbar.', 'error');
     } else {
       showBanner('Netzwerkfehler beim Laden der Daten.', 'error');
-      el.tbody.innerHTML = `<tr><td colspan="7" class="empty">Netzwerkfehler</td></tr>`;
+      el.tbody.innerHTML = `<tr><td colspan="6" class="empty">Netzwerkfehler</td></tr>`;
     }
   } finally {
     setLoading(false);
