@@ -135,7 +135,8 @@ const DETAIL_FIELD_DEFS = [
   // Photo is rendered as a linked image in the header — omit URL row from body.
   { keys: ['externalphoto', 'externalPhoto', 'ExternalPhoto', 'photo', 'image'], label: 'Foto', headerOnly: true },
   { keys: ['vpnr', 'vpNr', 'VpNr', 'VPN R', 'vp_nr'], label: 'VPNR' },
-  { keys: ['hindex', 'hIndex', 'HIndex', 'h_index'], label: 'h-Index', sourceTip: 'Scopus' },
+  // h-Index is shown compact under Profile next to Publikationen (not as a body row).
+  { keys: ['hindex', 'hIndex', 'HIndex', 'h_index'], label: 'h-Index', headerOnly: true, sourceTip: 'Scopus' },
   {
     keys: ['expertwitness', 'expertWitness', 'ExpertWitness', 'sv', 'SV'],
     label: 'SV',
@@ -461,20 +462,22 @@ async function ensureRelatedForEvoids(evoids, { force = false } = {}) {
   }
 }
 
-/** Patch Profile "{n} Publikationen" link after related-data arrives. */
+/** Patch Profile pubs + h-Index meta after related-data arrives. */
 function syncPubsLinkInOpenDetail(evoid) {
   if (!el.doctorDetailFields || !state.openEvoid) return;
   const key = text(evoid || state.openEvoid).trim();
   if (!key || text(state.openEvoid) !== key) return;
   const socials = el.doctorDetailFields.querySelector('.detail-socials dd.detail-social-list');
   if (!socials) return;
+  const doc = findDoctorByEvoid(key);
   const count = pubmedItemsForEvoid(key).length;
-  const existing = socials.querySelector('.detail-pubs-link');
-  if (!count) {
+  const hi = doc ? hindexNumber(doc) : null;
+  const html = renderProfileMeta(key, count, hi);
+  const existing = socials.querySelector('.detail-profile-meta');
+  if (!html) {
     if (existing) existing.remove();
     return;
   }
-  const html = renderPubsLink(key, count);
   if (existing) existing.outerHTML = html;
   else socials.insertAdjacentHTML('beforeend', html);
 }
@@ -525,6 +528,18 @@ function renderPubsLink(evoid, count) {
   if (!count) return '';
   const label = `${count} Publikationen`;
   return `<button type="button" class="detail-pubs-link" data-open-pubs="${escapeHtml(text(evoid))}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+}
+
+/** Compact Profile meta: "{n} Publikationen" with small h-Index beside it. */
+function renderProfileMeta(evoid, pubmedCount, hIndex) {
+  const pubs = renderPubsLink(evoid, pubmedCount);
+  const hi =
+    hIndex != null && Number.isFinite(hIndex)
+      ? `<span class="detail-hindex-chip" title="Quelle: Scopus">h-Index ${escapeHtml(String(hIndex))}</span>`
+      : '';
+  if (!pubs && !hi) return '';
+  const sep = pubs && hi ? `<span class="detail-profile-meta-sep" aria-hidden="true">·</span>` : '';
+  return `<div class="detail-profile-meta">${pubs}${sep}${hi}</div>`;
 }
 
 function setPubsPreviewLayoutOpen(open) {
@@ -1758,8 +1773,8 @@ async function openDoctorDetail(doc) {
   const isSv = doctorHasPresence(doc, 'sv');
   const evoidKey = doctorKey(doc);
   const pubmedCount = pubmedItemsForEvoid(evoidKey).length;
-  const pubsLink = renderPubsLink(evoidKey, pubmedCount);
-  if (socialLinks.length || isSv || pubsLink) {
+  const profileMeta = renderProfileMeta(evoidKey, pubmedCount, hindexNumber(doc));
+  if (socialLinks.length || isSv || profileMeta) {
     const ordered = sortSocialLinksForProfile(socialLinks);
     const openAlexHasAwards = resolvedOpenAlexHasAwards(doc);
     const icons = [
@@ -1775,7 +1790,7 @@ async function openDoctorDetail(doc) {
       ? `<div class="detail-social-icons">${icons}</div>`
       : '';
     rows.push(
-      `<div class="detail-socials"><dt>Profile</dt><dd class="detail-social-list">${iconsHtml}${pubsLink}</dd></div>`
+      `<div class="detail-socials"><dt>Profile</dt><dd class="detail-social-list">${iconsHtml}${profileMeta}</dd></div>`
     );
   }
   // FFF sits below Profile (and the photo/header above) as its own readable block with amounts.
