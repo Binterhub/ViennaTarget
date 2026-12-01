@@ -794,13 +794,22 @@ function truncateUrlLabel(value, max = 30) {
   return `${full.slice(0, max)}...`;
 }
 
+/** Display-only: drop leading http(s):// and a single trailing slash. */
+function formatHomepageDisplay(value) {
+  let out = text(value).trim();
+  out = out.replace(/^https?:\/\//i, '');
+  out = out.replace(/\/+$/, '');
+  return out;
+}
+
 function renderHomepageRow({ href, display }) {
   const safeHref = href || '#';
-  const fullLabel = text(display) || safeHref;
+  const tipLabel = text(display) || safeHref;
+  const fullLabel = formatHomepageDisplay(tipLabel) || formatHomepageDisplay(safeHref) || tipLabel;
   const shortLabel = truncateUrlLabel(fullLabel, 30);
   const longClass = fullLabel.length > 30 ? ' detail-link-long' : '';
-  // Visible text is truncated; href + title keep the full URL for click/tooltip.
-  return `<div class="detail-homepage"><dt>${socialIconSvg('homepage')}<span class="detail-social-sr">Homepage</span></dt><dd><a href="${escapeHtml(safeHref)}" title="${escapeHtml(fullLabel)}" data-tip="${escapeHtml(fullLabel)}" data-social-preview data-social-icon="homepage" data-social-label="Homepage" target="_blank" rel="noopener noreferrer" class="detail-homepage-url${longClass}">${escapeHtml(shortLabel)}</a></dd></div>`;
+  // Visible text is cleaned/truncated; href stays absolute.
+  return `<div class="detail-homepage"><dt>${socialIconSvg('homepage')}<span class="detail-social-sr">Homepage</span></dt><dd><a href="${escapeHtml(safeHref)}" title="${escapeHtml(tipLabel)}" data-tip="${escapeHtml(tipLabel)}" data-social-preview data-social-icon="homepage" data-social-label="Homepage" target="_blank" rel="noopener noreferrer" class="detail-homepage-url${longClass}">${escapeHtml(shortLabel)}</a></dd></div>`;
 }
 
 function collectSocialLinksFromDoc(doc) {
