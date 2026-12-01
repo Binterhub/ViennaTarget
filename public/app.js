@@ -77,6 +77,7 @@ const el = {
   doctorDetail: document.getElementById('doctor-detail'),
   doctorDetailTitle: document.getElementById('doctor-detail-title'),
   doctorDetailSub: document.getElementById('doctor-detail-sub'),
+  doctorDetailSpecialties: document.getElementById('doctor-detail-specialties'),
   doctorDetailPhoto: document.getElementById('doctor-detail-photo'),
   doctorDetailFields: document.getElementById('doctor-detail-fields'),
   doctorDetailClose: document.getElementById('doctor-detail-close'),
@@ -110,8 +111,9 @@ const DETAIL_FIELD_DEFS = [
   { keys: ['title', 'Title'], label: 'Titel', headerOnly: true },
   { keys: ['firstname', 'firstName', 'FirstName'], label: 'Vorname', headerOnly: true },
   { keys: ['lastname', 'lastName', 'LastName'], label: 'Nachname', headerOnly: true },
-  { keys: ['specialization', 'Specialization'], label: 'Hauptfach', sourceTip: 'ÖÄK' },
-  { keys: ['additionalspecialization', 'additionalSpecialization', 'AdditionalSpecialization'], label: 'Zusatzfach', sourceTip: 'ÖÄK' },
+  // Shown beside the profile photo in the detail header — omit duplicate body rows.
+  { keys: ['specialization', 'Specialization'], label: 'Hauptfach', headerOnly: true, sourceTip: 'ÖÄK' },
+  { keys: ['additionalspecialization', 'additionalSpecialization', 'AdditionalSpecialization'], label: 'Zusatzfach', headerOnly: true, sourceTip: 'ÖÄK' },
   // Ort is shown in the detail header subtitle — omit duplicate body row.
   { keys: ['city', 'City'], label: 'Ort', headerOnly: true, sourceTip: 'ÖÄK' },
   { keys: ['workstation', 'Workstation', 'workStation', 'dienstort', 'Dienstort'], label: 'DIENSTORT' },
@@ -1722,11 +1724,36 @@ async function openDoctorDetail(doc) {
     .filter(Boolean);
   const title = titleParts.join(' ') || 'Person';
   el.doctorDetailTitle.textContent = title;
-  // Hauptfach / Zusatzfach live in the body fields — header only shows Ort when present.
+  // Ort + Hauptfach/Zusatzfach sit beside the photo; body rows are omitted (headerOnly).
   const city = text(doc.city).trim();
   if (el.doctorDetailSub) {
     el.doctorDetailSub.textContent = city;
     el.doctorDetailSub.hidden = !city;
+  }
+  if (el.doctorDetailSpecialties) {
+    const haupt = text(
+      pickDoctorField(doc, ['specialization', 'Specialization']).value
+    ).trim();
+    const zusatz = text(
+      pickDoctorField(doc, [
+        'additionalspecialization',
+        'additionalSpecialization',
+        'AdditionalSpecialization',
+      ]).value
+    ).trim();
+    const specialtyLines = [];
+    if (haupt) {
+      specialtyLines.push(
+        `<p class="doctor-detail-specialty"><span class="doctor-detail-specialty-label">Hauptfach</span> ${escapeHtml(haupt)}</p>`
+      );
+    }
+    if (zusatz) {
+      specialtyLines.push(
+        `<p class="doctor-detail-specialty"><span class="doctor-detail-specialty-label">Zusatzfach</span> ${escapeHtml(zusatz)}</p>`
+      );
+    }
+    el.doctorDetailSpecialties.innerHTML = specialtyLines.join('');
+    el.doctorDetailSpecialties.hidden = specialtyLines.length === 0;
   }
 
   const photo = pickDoctorField(doc, ['externalphoto', 'externalPhoto', 'ExternalPhoto', 'photo', 'image']);
