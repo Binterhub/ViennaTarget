@@ -807,7 +807,9 @@ function openPubsPreview(evoid) {
 
 function formatFffAmount(amount) {
   if (amount == null || Number.isNaN(Number(amount))) return '';
-  return `€${Number(amount).toLocaleString('de-AT')}`;
+  // Euro after the number, space as thousands separator: "197 222 €".
+  const formatted = Number(amount).toLocaleString('de-AT').replace(/\./g, ' ');
+  return `${formatted} €`;
 }
 
 /**
