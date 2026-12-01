@@ -1294,6 +1294,31 @@ td.empty {
   letter-spacing: 0.01em;
 }
 
+@keyframes hindex-star-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.hindex-star {
+  display: inline-block;
+  margin-left: 0.22em;
+  font-size: 0.92em;
+  line-height: 1;
+  color: #c9a227;
+  transform-origin: 50% 55%;
+  /* One turn per second for 5s, then stop. */
+  animation: hindex-star-spin 1s linear 5 forwards;
+  vertical-align: 0.05em;
+}
+
+#doctors-table td.cell-hindex .hindex-star {
+  font-size: 0.85em;
+}
+
 .doctor-detail-fields > .detail-socials {
   display: block;
   grid-column: 1 / -1;

@@ -792,12 +792,18 @@ function renderPubsLink(evoid, count) {
   return `<button type="button" class="detail-pubs-link" data-open-pubs="${escapeHtml(text(evoid))}" aria-label="${escapeHtml(label)} öffnen">${escapeHtml(label)}<span class="detail-pubs-link-cue" aria-hidden="true"></span></button>`;
 }
 
+/** Small star beside h-Index when value is above 50 (animates once for 5s). */
+function renderHindexStar(hIndex) {
+  if (!(Number.isFinite(hIndex) && hIndex > 50)) return '';
+  return `<span class="hindex-star" aria-hidden="true" title="h-Index über 50">★</span>`;
+}
+
 /** Compact meta: "{n} Publikationen" with small "h-Index:" beside it (omit 0/null/empty). */
 function renderProfileMeta(evoid, pubmedCount, hIndex) {
   const pubs = renderPubsLink(evoid, pubmedCount);
   const hi =
     hIndex != null && Number.isFinite(hIndex) && hIndex > 0
-      ? `<span class="detail-hindex-chip" title="Quelle: Scopus">h-Index: ${escapeHtml(String(hIndex))}</span>`
+      ? `<span class="detail-hindex-chip" title="Quelle: Scopus">h-Index: ${escapeHtml(String(hIndex))}${renderHindexStar(hIndex)}</span>`
       : '';
   if (!pubs && !hi) return '';
   const sep = pubs && hi ? `<span class="detail-profile-meta-sep" aria-hidden="true">·</span>` : '';
@@ -2278,7 +2284,11 @@ function renderTable() {
       if (hindexMode) {
         const hi = hindexNumber(d);
         cells.push(
-          `<td class="cell-hindex">${hi == null ? '–' : `<strong>${escapeHtml(String(hi))}</strong>`}</td>`
+          `<td class="cell-hindex">${
+            hi == null
+              ? '–'
+              : `<strong>${escapeHtml(String(hi))}</strong>${renderHindexStar(hi)}`
+          }</td>`
         );
       } else {
         cells.push(`<td class="cell-specialty">${escapeHtml(text(d.additionalspecialization))}</td>`);
