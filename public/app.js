@@ -395,16 +395,21 @@ function emptyRelatedPayload() {
 
 /**
  * Enrich only the current page's EvoIDs via server proxy (includeRelatedData=true).
- * Caches per evoid; skips ids already loaded.
+ * Caches per evoid; skips ids already loaded unless { force: true }.
+ * Failed requests do NOT poison the cache with empty stubs (so detail open can retry).
  */
-async function ensureRelatedForEvoids(evoids) {
-  const ids = [
+async function ensureRelatedForEvoids(evoids, { force = false } = {}) {
+  const wanted = [
     ...new Set(
       (evoids || [])
         .map((id) => text(id).trim())
-        .filter((id) => /^\d+$/.test(id) && !state.relatedByEvoid.has(id))
+        .filter((id) => /^\d+$/.test(id))
     ),
   ];
+  if (force) {
+    wanted.forEach((id) => state.relatedByEvoid.delete(id));
+  }
+  const ids = wanted.filter((id) => !state.relatedByEvoid.has(id));
   if (!ids.length) return;
 
   const run = (async () => {
@@ -420,14 +425,12 @@ async function ensureRelatedForEvoids(evoids) {
         return;
       }
       if (!res.ok) {
-        // Mark requested ids as empty so we do not hammer the API on every page redraw.
-        ids.forEach((id) => {
-          if (!state.relatedByEvoid.has(id)) state.relatedByEvoid.set(id, emptyRelatedPayload());
-        });
+        // Leave uncached so a later detail open / retry can succeed.
         return;
       }
       const data = await res.json();
-      if (data && data.enrichment) state.relatedEnrichment = data.enrichment;
+      if (!data || data.success === false) return;
+      if (data.enrichment) state.relatedEnrichment = data.enrichment;
       const doctors = Array.isArray(data.doctors) ? data.doctors : [];
       const seen = new Set();
       for (const row of doctors) {
@@ -441,15 +444,14 @@ async function ensureRelatedForEvoids(evoids) {
           tvpress: Array.isArray(row.tvpress) ? row.tvpress : [],
         });
       }
+      // Genuine empty enrichment for returned-but-missing IDs only when request succeeded.
       ids.forEach((id) => {
         if (!seen.has(id) && !state.relatedByEvoid.has(id)) {
           state.relatedByEvoid.set(id, emptyRelatedPayload());
         }
       });
     } catch {
-      ids.forEach((id) => {
-        if (!state.relatedByEvoid.has(id)) state.relatedByEvoid.set(id, emptyRelatedPayload());
-      });
+      // Network errors: do not cache empty.
     }
   })();
 
@@ -459,6 +461,24 @@ async function ensureRelatedForEvoids(evoids) {
   } finally {
     if (state.relatedInflight === run) state.relatedInflight = null;
   }
+}
+
+/** Patch Profile "{n} Publikationen" link after related-data arrives. */
+function syncPubsLinkInOpenDetail(evoid) {
+  if (!el.doctorDetailFields || !state.openEvoid) return;
+  const key = text(evoid || state.openEvoid).trim();
+  if (!key || text(state.openEvoid) !== key) return;
+  const socials = el.doctorDetailFields.querySelector('.detail-socials dd.detail-social-list');
+  if (!socials) return;
+  const count = pubmedItemsForEvoid(key).length;
+  const existing = socials.querySelector('.detail-pubs-link');
+  if (!count) {
+    if (existing) existing.remove();
+    return;
+  }
+  const html = renderPubsLink(key, count);
+  if (existing) existing.outerHTML = html;
+  else socials.insertAdjacentHTML('beforeend', html);
 }
 
 function relatedStatusLabel(source) {
@@ -1684,8 +1704,8 @@ async function openDoctorDetail(doc) {
 
   // Resolve a real OpenAlex A-id when the API stored a name (or nothing usable).
   await resolveOpenAlexAuthorId(doc);
-  // Related data for this EvoID (page enrichment cache; fetch if missing).
-  await ensureRelatedForEvoids([doctorKey(doc)]);
+  // Related data for this EvoID — force refresh so a failed page-batch cannot hide PubMed.
+  await ensureRelatedForEvoids([doctorKey(doc)], { force: true });
   // FFF / FWF Forschungsradar projects for this ORCID (server proxy).
   const fffProjects = await fetchFffProjects(doctorOrcid(doc));
   const fffBlock = renderFffBlock(fffProjects);
@@ -1869,13 +1889,14 @@ function renderTable() {
   const start = (state.page - 1) * state.pageSize;
   const pageRows = state.filtered.slice(start, start + state.pageSize);
 
-  // Enrich only the current page (includeRelatedData) — fire-and-forget; detail awaits cache.
+  // Enrich only the current page (includeRelatedData) — fire-and-forget; detail force-fetches.
   const pageEvoids = pageRows.map((d) => doctorKey(d)).filter(Boolean);
   if (pageEvoids.length) {
     ensureRelatedForEvoids(pageEvoids).then(() => {
-      // Soft-update related section if that doctor is already open (avoid full detail re-open).
+      // Soft-update related section + Publikationen link if that doctor is already open.
       if (!state.openEvoid || !el.doctorDetailFields) return;
       if (!pageEvoids.includes(text(state.openEvoid))) return;
+      syncPubsLinkInOpenDetail(state.openEvoid);
       const block = renderRelatedBlock(state.openEvoid);
       const existing = el.doctorDetailFields.querySelector('.detail-related-block');
       if (!block) {

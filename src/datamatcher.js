@@ -19,6 +19,12 @@ const FOCUS_ADDITIVFACH_ALIASES = [
 ];
 
 /**
+ * Max evoids per includeRelatedData doctorsearch.
+ * Upstream returns HTTP 400 for longer comma-separated evoid filters (~25+).
+ */
+const RELATED_EVOID_CHUNK = 20;
+
+/**
  * @deprecated Kept exported for scripts/tests; no longer used for corpus pulls.
  * Full Hauptfach seed pulls were loading ~35k HCPs — Fokus scope uses Additivfach only.
  */
@@ -247,6 +253,9 @@ class DataMatcherClient {
   /**
    * Enrich only the given EvoIDs (current UI page) via includeRelatedData=true.
    * Does not pull the full Fokus/Austria corpus — evoid filter only.
+   *
+   * Upstream rejects long comma-separated evoid filters (~25+ → HTTP 400),
+   * so requests are chunked (RELATED_EVOID_CHUNK).
    * @param {Array<string|number>} evoids
    */
   async fetchRelatedForEvoids(evoids) {
@@ -258,21 +267,43 @@ class DataMatcherClient {
       ),
     ];
     if (!ids.length) {
-      return { doctors: [], enrichment: null, total: 0 };
+      return { doctors: [], enrichment: null, total: 0, requested: 0 };
     }
-    // Cap to DataMatcher take max (500) and a sane page size for related queries.
-    const take = Math.min(ids.length, 500, config.pageSize || 500);
-    const pageIds = ids.slice(0, take);
-    const payload = [{ country: config.country, evoid: pageIds.join(',') }];
-    const page = await this.searchPageWithPayload(payload, 0, take, {
-      includeRelatedData: true,
-    });
-    const doctors = (page.results || []).map((row) => normalizeDoctorRow(row));
+    // Cap total IDs; still chunk below upstream evoid-filter limit.
+    const capped = ids.slice(0, Math.min(ids.length, 500, config.pageSize || 500));
+    const doctorsById = new Map();
+    const enrichment = {
+      pubmed: 'success',
+      youtube: 'success',
+      wko: 'success',
+      tvpress: 'success',
+    };
+
+    for (let i = 0; i < capped.length; i += RELATED_EVOID_CHUNK) {
+      const chunk = capped.slice(i, i + RELATED_EVOID_CHUNK);
+      const payload = [{ country: config.country, evoid: chunk.join(',') }];
+      const page = await this.searchPageWithPayload(payload, 0, chunk.length, {
+        includeRelatedData: true,
+      });
+      if (page.enrichment && typeof page.enrichment === 'object') {
+        for (const key of Object.keys(enrichment)) {
+          if (page.enrichment[key] === 'failed') enrichment[key] = 'failed';
+        }
+      }
+      for (const row of page.results || []) {
+        if (!row || typeof row !== 'object') continue;
+        const key = String(row.evoid == null ? '' : row.evoid).trim();
+        if (!key) continue;
+        doctorsById.set(key, normalizeDoctorRow(row));
+      }
+    }
+
+    const doctors = Array.from(doctorsById.values());
     return {
       doctors,
-      enrichment: page.enrichment || null,
+      enrichment,
       total: doctors.length,
-      requested: pageIds.length,
+      requested: capped.length,
       fetchedAt: new Date().toISOString(),
     };
   }
@@ -426,6 +457,7 @@ module.exports = {
   normalizeDoctorRow,
   hasFocusAdditivfach,
   FOCUS_ADDITIVFACH_ALIASES,
+  RELATED_EVOID_CHUNK,
   AUSTRIA_SPECIALIZATION_SEEDS,
   OPTIONAL_POSTAL_KEYS,
   OPTIONAL_GENDER_KEYS,

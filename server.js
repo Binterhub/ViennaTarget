@@ -236,7 +236,7 @@ app.post('/api/doctors/related', apiLimiter, requireAuth, async (req, res) => {
   const evoids = raw
     .map((id) => String(id == null ? '' : id).trim())
     .filter((id) => /^\d+$/.test(id))
-    .slice(0, 100);
+    .slice(0, 500);
   if (!evoids.length) {
     return res.status(400).json({
       success: false,
