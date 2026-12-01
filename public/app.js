@@ -1,6 +1,6 @@
 'use strict';
 
-/** Actual Zusatzfach filter value for Poractant alfa (default product focus). */
+/** Zusatzfach filter value for Poractant alfa. */
 const FOCUS_ZUSATZFACH = 'Neonatologie und Pädiatrische Intensivmedizin';
 /** Visible product focus labels in the UI (not the raw specialty strings). */
 const PRODUCT_FOCI = {
@@ -13,7 +13,9 @@ const PRODUCT_FOCI = {
     label: 'Fokus: Tacrolimus',
   },
 };
-const FOCUS_LABEL = PRODUCT_FOCI.poractant.label;
+/** Default product focus after login. */
+const DEFAULT_PRODUCT_FOCUS = 'tacrolimus';
+const FOCUS_LABEL = PRODUCT_FOCI.tacrolimus.label;
 /** Official BASG/AGES Arzneispezialitätenregister Fachinformation (Curosurf / Poractant alfa). */
 const PRODUKTINFO_FACHINFO_URL =
   'https://medikamente.basg.gv.at/documents/1-20927__DOTC_FACH_INFO.pdf';
@@ -39,8 +41,8 @@ const state = {
   chartExpanded: false,
   fetchedAt: null,
   focus: FOCUS_ZUSATZFACH,
-  /** Active product focus: poractant (default) | tacrolimus */
-  productFocus: 'poractant',
+  /** Active product focus: tacrolimus (default after login) | poractant */
+  productFocus: DEFAULT_PRODUCT_FOCUS,
   focusOnly: true,
   openEvoid: null,
   /** When h-Index presence filter is on: { sortKey, sortDir } to restore later. */
@@ -1193,7 +1195,7 @@ function matchesActiveProductFocus(doc) {
 }
 
 function activeProductFocusMeta() {
-  return PRODUCT_FOCI[state.productFocus] || PRODUCT_FOCI.poractant;
+  return PRODUCT_FOCI[state.productFocus] || PRODUCT_FOCI[DEFAULT_PRODUCT_FOCUS];
 }
 
 function countFocusDoctors() {
@@ -1214,7 +1216,7 @@ function syncProductFocusUi() {
 }
 
 function setProductFocus(focusId, { refresh = true } = {}) {
-  const next = PRODUCT_FOCI[focusId] ? focusId : 'poractant';
+  const next = PRODUCT_FOCI[focusId] ? focusId : DEFAULT_PRODUCT_FOCUS;
   if (state.productFocus === next) {
     syncProductFocusUi();
     if (refresh) refreshView();
@@ -1288,7 +1290,7 @@ function populateFilterOptions({ applyFocusDefault = false } = {}) {
 
 function selectFocusZusatzfach() {
   state.focusOnly = true;
-  if (!PRODUCT_FOCI[state.productFocus]) state.productFocus = 'poractant';
+  if (!PRODUCT_FOCI[state.productFocus]) state.productFocus = DEFAULT_PRODUCT_FOCUS;
   syncProductFocusUi();
 }
 
