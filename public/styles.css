@@ -121,8 +121,8 @@ body {
   min-width: 0;
   flex: 1 1 auto;
   max-width: none;
-  /* Clear absolute corner logo so tagline sits beside it. */
-  padding: 0 0.25rem 0 clamp(8.75rem, 20vw, 11.5rem);
+  /* Clear absolute corner logo so focus controls sit beside it (not under it). */
+  padding: 0 0.25rem 0 clamp(9.25rem, 18vw, 12.25rem);
   overflow: hidden;
   white-space: nowrap;
 }
@@ -136,6 +136,7 @@ body {
   align-items: center;
   box-sizing: border-box;
   height: 100%;
+  max-width: clamp(8.75rem, 17vw, 11.75rem);
   color: inherit;
   text-decoration: none;
   background: #fff;
@@ -156,11 +157,13 @@ body {
   display: block;
   height: clamp(2.05rem, 3.6vw, 2.55rem);
   width: auto;
-  max-width: min(14.5rem, 42vw);
+  max-width: 100%;
   object-fit: contain;
 }
 
 .brand-foci {
+  position: relative;
+  z-index: 3;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;

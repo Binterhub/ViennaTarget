@@ -1204,8 +1204,9 @@ function syncProductFocusUi() {
 
 function setProductFocus(focusId, { refresh = true } = {}) {
   const next = PRODUCT_FOCI[focusId] ? focusId : 'poractant';
-  if (state.productFocus === next && refresh) {
+  if (state.productFocus === next) {
     syncProductFocusUi();
+    if (refresh) refreshView();
     return;
   }
   state.productFocus = next;
@@ -1216,9 +1217,23 @@ function setProductFocus(focusId, { refresh = true } = {}) {
     el.filterCity.value = '';
     el.filterCity.dataset.exact = '';
   }
-  closeDoctorDetail();
+  try {
+    closeDoctorDetail();
+  } catch {
+    // Focus switch must still refilter even if the detail pane fails to close.
+  }
   syncProductFocusUi();
-  if (refresh) refreshView();
+  if (refresh) {
+    refreshView();
+    const focusLabel = activeProductFocusMeta().label;
+    const n = state.filtered.length;
+    showBanner(
+      n
+        ? `${n} Treffer für „${focusLabel}“.`
+        : `Keine Treffer für „${focusLabel}“ in den geladenen Daten.`,
+      n ? 'info' : 'warn'
+    );
+  }
 }
 
 function applyOptionalFields() {
@@ -2436,11 +2451,25 @@ function setMoreFiltersExpanded(expanded) {
 function bindEvents() {
   applyChartExpandedUi();
   syncProductFocusUi();
-  el.productFocusButtons().forEach((btn) => {
-    btn.addEventListener('click', () => {
+  // Delegate from the header so focus chips stay clickable even if the logo plate overlaps.
+  const header = document.querySelector('.site-header');
+  if (header) {
+    header.addEventListener('click', (event) => {
+      const btn = event.target && event.target.closest
+        ? event.target.closest('[data-product-focus]')
+        : null;
+      if (!btn || !header.contains(btn)) return;
+      event.preventDefault();
+      event.stopPropagation();
       setProductFocus(btn.getAttribute('data-product-focus'));
     });
-  });
+  } else {
+    el.productFocusButtons().forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setProductFocus(btn.getAttribute('data-product-focus'));
+      });
+    });
+  }
   if (el.chartToggle) {
     el.chartToggle.addEventListener('click', () => {
       toggleChartExpanded();
