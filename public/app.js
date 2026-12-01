@@ -876,8 +876,9 @@ function formatFffAmount(amount) {
 }
 
 /**
- * FFF block below Profile: compact grant line.
- * Format: FWF (dark blue) · title · amount — no program/prose dump.
+ * FFF block below Profile: compact grant lines.
+ * Line 1: FWF (dark blue) · title · external icon
+ * Line 2: amount € (when present)
  */
 function renderFffBlock(projects) {
   const list = (projects || []).filter((p) => p && p.url);
@@ -886,16 +887,18 @@ function renderFffBlock(projects) {
     .map((p) => {
       const amount = formatFffAmount(p.amount);
       const title = text(p.title).trim();
-      const rest = [title, amount].filter(Boolean).join(' · ');
       const tip = [title, p.program, amount ? `Dotierung: ${amount}` : '', p.grantDoi || p.grantId]
         .filter(Boolean)
         .join(' · ');
       const externalIcon =
         '<svg class="detail-fff-external" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5.75 1.5a.9.9 0 0 1 0-1.8h8.55c.5 0 .9.4.9.9v8.55a.9.9 0 0 1-1.8 0V2.77L2.39 13.03a.9.9 0 1 1-1.27-1.27L11.53 1.5H5.75z"/><path fill="currentColor" d="M2.75 3.6A.9.9 0 0 0 1.85 4.5v8.2c0 .94.76 1.7 1.7 1.7h8.2a.9.9 0 0 0 0-1.8H3.65V4.5A.9.9 0 0 0 2.75 3.6z"/></svg>';
-      const body = rest
-        ? `<span class="detail-fff-brand">FWF</span><span class="detail-fff-sep"> · </span><span class="detail-fff-rest">${escapeHtml(rest)}</span>`
+      const titleRow = title
+        ? `<span class="detail-fff-brand">FWF</span><span class="detail-fff-sep"> · </span><span class="detail-fff-rest">${escapeHtml(title)}</span>`
         : `<span class="detail-fff-brand">FWF</span>`;
-      return `<a class="detail-fff-line" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tip || 'Quelle öffnen')}">${body}${externalIcon}<span class="detail-social-sr"> (öffnet Quelle)</span></a>`;
+      const amountRow = amount
+        ? `<span class="detail-fff-amount">${escapeHtml(amount)}</span>`
+        : '';
+      return `<a class="detail-fff-line" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tip || 'Quelle öffnen')}"><span class="detail-fff-title-row">${titleRow}${externalIcon}</span>${amountRow}<span class="detail-social-sr"> (öffnet Quelle)</span></a>`;
     })
     .join('');
   return `<div class="detail-fff-block"><div class="detail-fff-list">${lines}</div></div>`;

@@ -1671,16 +1671,21 @@ td.empty {
 }
 
 .detail-fff-line {
-  display: inline-flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.15rem 0.35rem;
+  display: grid;
+  gap: 0.12rem;
   font-size: 0.88rem;
   font-weight: 500;
   line-height: 1.35;
   color: var(--ink);
   text-decoration: none;
   word-break: break-word;
+}
+
+.detail-fff-title-row {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.35rem;
 }
 
 .detail-fff-external {
@@ -1709,8 +1714,15 @@ td.empty {
   font-weight: 500;
 }
 
-.detail-fff-line:hover,
-.detail-fff-line:focus-visible {
+.detail-fff-amount {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-fff-line:hover .detail-fff-rest,
+.detail-fff-line:focus-visible .detail-fff-rest {
   text-decoration: underline;
 }
 
