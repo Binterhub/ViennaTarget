@@ -1081,7 +1081,13 @@ function setLoading(active, { refresh = false } = {}) {
   }, 1000);
 }
 
-function showBanner(message, type = 'warn') {
+let bannerHideTimer = null;
+
+function showBanner(message, type = 'warn', { autoHideMs = 0 } = {}) {
+  if (bannerHideTimer) {
+    clearTimeout(bannerHideTimer);
+    bannerHideTimer = null;
+  }
   if (!message) {
     el.banner.hidden = true;
     el.banner.textContent = '';
@@ -1093,6 +1099,12 @@ function showBanner(message, type = 'warn') {
   const typeClass =
     type === 'error' ? 'error' : type === 'info' ? 'info' : type === 'loading' ? 'loading' : '';
   el.banner.className = `banner ${typeClass}`.trim();
+  if (autoHideMs > 0) {
+    bannerHideTimer = setTimeout(() => {
+      bannerHideTimer = null;
+      showBanner('');
+    }, autoHideMs);
+  }
 }
 
 function text(value) {
@@ -1244,7 +1256,8 @@ function setProductFocus(focusId, { refresh = true } = {}) {
       n
         ? `${n} Treffer für „${focusLabel}“.`
         : `Keine Treffer für „${focusLabel}“ in den geladenen Daten.`,
-      n ? 'info' : 'warn'
+      n ? 'info' : 'warn',
+      { autoHideMs: 5000 }
     );
   }
 }
@@ -2422,9 +2435,9 @@ async function loadDoctors({ refresh = false } = {}) {
         data.fromCache
           ? `Daten aus dem Cache (${state.doctors.length} gesamt, ${focusCount} mit ${focusLabel}).`
           : `${state.doctors.length} Ärztinnen und Ärzte geladen · ${focusCount} mit „${focusLabel}“.`,
-        'info'
+        'info',
+        { autoHideMs: 5000 }
       );
-      setTimeout(() => showBanner(''), 5000);
     }
   } catch {
     if (hadDoctors) {
