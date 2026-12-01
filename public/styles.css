@@ -1688,13 +1688,18 @@ td.empty {
   gap: 0.15rem 0.35rem;
 }
 
+.detail-fff-icon-row {
+  display: flex;
+  align-items: center;
+  margin-top: 0.05rem;
+}
+
 .detail-fff-external {
   flex-shrink: 0;
   width: 0.95rem;
   height: 0.95rem;
   color: #232871;
   opacity: 0.88;
-  transform: translateY(0.12rem);
 }
 
 .detail-fff-brand {
@@ -1735,7 +1740,7 @@ td.empty {
 .detail-fff-line:focus-visible .detail-fff-external {
   color: #1a1f5c;
   opacity: 1;
-  transform: translateY(0.12rem) scale(1.06);
+  transform: scale(1.06);
 }
 
 .doctor-detail-fields > .detail-related-block {
