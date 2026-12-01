@@ -569,19 +569,116 @@ function renderRelatedBlock(evoid) {
         opts
       )
     ),
-    renderRelatedSourceBlock('Medienpräsenz (Presse, TV)', 'tvpress', related.tvpress, (item, opts) =>
-      renderRelatedLinkItem(
-        item && (item.url || item.URL),
-        item && (item.title || item.Title),
-        item && (item.description || item.Description)
-          ? text(item.description || item.Description).slice(0, 80)
-          : '',
-        opts
-      )
-    ),
+    renderRelatedSourceBlock('Medienpräsenz (Presse, TV)', 'tvpress', related.tvpress, (item, opts) => {
+      const parsed = parseTvPressItem(item);
+      return renderRelatedLinkItem(parsed.href, parsed.title, parsed.meta, opts);
+    }),
   ].filter(Boolean);
   if (!blocks.length) return '';
   return `<div class="detail-related-block">${blocks.join('')}</div>`;
+}
+
+/** Known Austrian outlet labels by URL host (Medienpräsenz). */
+const TVPRESS_HOST_OUTLETS = [
+  { re: /(^|\.)kurier\.at$/i, name: 'Kurier' },
+  { re: /(^|\.)krone\.at$/i, name: 'Krone' },
+  { re: /(^|\.)diepresse\.com$/i, name: 'Die Presse' },
+  { re: /(^|\.)derstandard\.at$/i, name: 'Der Standard' },
+  { re: /(^|\.)orf\.at$/i, name: 'ORF' },
+  { re: /(^|\.)oe24\.at$/i, name: 'oe24' },
+  { re: /(^|\.)heute\.at$/i, name: 'Heute' },
+  { re: /(^|\.)profil\.at$/i, name: 'profil' },
+  { re: /(^|\.)news\.at$/i, name: 'NEWS' },
+  { re: /(^|\.)tt\.com$/i, name: 'Tiroler Tageszeitung' },
+  { re: /(^|\.)kleinezeitung\.at$/i, name: 'Kleine Zeitung' },
+  { re: /(^|\.)sn\.at$/i, name: 'Salzburger Nachrichten' },
+  { re: /(^|\.)vienna\.at$/i, name: 'vienna.at' },
+  { re: /(^|\.)puls24\.at$/i, name: 'PULS 24' },
+  { re: /(^|\.)servus\.com$/i, name: 'ServusTV' },
+];
+
+function hostFromUrl(rawUrl) {
+  const href = text(rawUrl).trim();
+  if (!href) return '';
+  try {
+    const u = new URL(href.includes('://') ? href : `https://${href}`);
+    return (u.hostname || '').replace(/^www\./i, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function outletFromTvPressHost(host) {
+  const h = text(host).trim().toLowerCase();
+  if (!h) return '';
+  for (const row of TVPRESS_HOST_OUTLETS) {
+    if (row.re.test(h)) return row.name;
+  }
+  return '';
+}
+
+/** Pull outlet from title suffixes like "| kurier.at" / "- Radio Wien". */
+function outletFromTvPressTitle(title) {
+  const raw = text(title).trim();
+  if (!raw) return { outlet: '', cleanTitle: '' };
+  const pipe = raw.match(/\s+[|\u2013\u2014-]\s*([^|–—-]{2,40})$/);
+  if (pipe) {
+    const tail = pipe[1].trim();
+    const lower = tail.toLowerCase();
+    if (/kurier/.test(lower)) return { outlet: 'Kurier', cleanTitle: raw.slice(0, pipe.index).trim() };
+    if (/krone/.test(lower)) return { outlet: 'Krone', cleanTitle: raw.slice(0, pipe.index).trim() };
+    if (/die presse/.test(lower)) return { outlet: 'Die Presse', cleanTitle: raw.slice(0, pipe.index).trim() };
+    if (/derstandard|der standard/.test(lower)) {
+      return { outlet: 'Der Standard', cleanTitle: raw.slice(0, pipe.index).trim() };
+    }
+    if (/^radio\s+wien$/i.test(tail) || /\borf\b/i.test(tail)) {
+      return { outlet: 'ORF', cleanTitle: raw.slice(0, pipe.index).trim() };
+    }
+    if (/edition zukunft/i.test(tail)) {
+      return { outlet: 'Der Standard', cleanTitle: raw.slice(0, pipe.index).trim() };
+    }
+    // Generic site-looking suffix (kurier.at / krone.at)
+    if (/\.[a-z]{2,}$/i.test(tail)) {
+      const host = tail.replace(/^www\./i, '');
+      const mapped = outletFromTvPressHost(host);
+      if (mapped) return { outlet: mapped, cleanTitle: raw.slice(0, pipe.index).trim() };
+    }
+  }
+  return { outlet: '', cleanTitle: raw };
+}
+
+/**
+ * TVPress DTO is title/description/url (+ occasional medium/outlet fields).
+ * Prefer explicit medium fields, then host heuristics, then title suffix.
+ * Display: article title as link; meta starts with outlet before subtitle/description.
+ */
+function parseTvPressItem(item) {
+  const href = text(item && (item.url || item.URL)).trim();
+  const rawTitle = text(item && (item.title || item.Title)).trim();
+  const description = text(
+    item && (item.description || item.Description || item.subtitle || item.Subtitle)
+  ).trim();
+  const explicit = text(
+    item &&
+      (item.medium ||
+        item.Medium ||
+        item.outlet ||
+        item.Outlet ||
+        item.source ||
+        item.Source ||
+        item.publisher ||
+        item.Publisher ||
+        item.mediumName ||
+        item.MediumName)
+  ).trim();
+  const fromTitle = outletFromTvPressTitle(rawTitle);
+  const fromHost = outletFromTvPressHost(hostFromUrl(href));
+  const outlet = explicit || fromHost || fromTitle.outlet;
+  const title = fromTitle.cleanTitle || rawTitle || href || 'Eintrag';
+  const bits = [];
+  if (outlet) bits.push(outlet);
+  if (description) bits.push(description.slice(0, 80));
+  return { href, title, meta: bits.join(' · ') };
 }
 
 function pubmedItemsForEvoid(evoid) {
