@@ -1563,13 +1563,18 @@ function sortDoctors(list) {
   });
 }
 
-function rankCities(list) {
+/** Max places shown in the graphical Orts ranking. */
+const CITY_RANKING_TOP_N = 10;
+
+function rankCities(list, { limit = null } = {}) {
   const counts = new Map();
   for (const d of list) {
     const s = text(d.city).trim() || '(ohne Angabe)';
     counts.set(s, (counts.get(s) || 0) + 1);
   }
-  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || compareDe(a[0], b[0]));
+  const ranked = Array.from(counts.entries()).sort((a, b) => b[1] - a[1] || compareDe(a[0], b[0]));
+  if (limit == null || !(limit > 0)) return ranked;
+  return ranked.slice(0, limit);
 }
 
 /** Draw HCP counts at the end of each horizontal bar. */
@@ -1703,7 +1708,7 @@ function toggleChartExpanded() {
 }
 
 function renderChart(list) {
-  const ranked = rankCities(list);
+  const ranked = rankCities(list, { limit: CITY_RANKING_TOP_N });
   const labels = ranked.map(([name]) => name);
   const values = ranked.map(([, count]) => count);
 
