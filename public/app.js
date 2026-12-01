@@ -1140,7 +1140,7 @@ function selectFocusZusatzfach() {
 function matchesFilters(doc) {
   const nameQ = normalize(el.filterName.value);
   if (nameQ) {
-    // Name search also matches title (Prof/Doz/MR, …) — case-insensitive substring.
+    // Name search also matches title (Prof/Doz/Prim/Ing/MR, …) — case-insensitive substring.
     const full = `${normalize(doc.firstname)} ${normalize(doc.lastname)}`;
     const reverse = `${normalize(doc.lastname)} ${normalize(doc.firstname)}`;
     if (
