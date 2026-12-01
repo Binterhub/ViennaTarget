@@ -1786,12 +1786,12 @@ async function openDoctorDetail(doc) {
     const specialtyLines = [];
     if (haupt) {
       specialtyLines.push(
-        `<p class="doctor-detail-specialty"><span class="doctor-detail-specialty-label">Hauptfach</span> ${escapeHtml(haupt)}</p>`
+        `<p class="doctor-detail-specialty" title="Hauptfach">${escapeHtml(haupt)}</p>`
       );
     }
     if (zusatz) {
       specialtyLines.push(
-        `<p class="doctor-detail-specialty"><span class="doctor-detail-specialty-label">Zusatzfach</span> ${escapeHtml(zusatz)}</p>`
+        `<p class="doctor-detail-specialty" title="Additivfach">${escapeHtml(zusatz)}</p>`
       );
     }
     el.doctorDetailSpecialties.innerHTML = specialtyLines.join('');
