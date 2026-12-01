@@ -876,9 +876,9 @@ function openPubsPreview(evoid) {
 
 function formatFffAmount(amount) {
   if (amount == null || Number.isNaN(Number(amount))) return '';
-  // Dot thousands separator: "Bewilligungssumme 197.222 €".
+  // Dot thousands separator: "Bewilligungssumme: 197.222 €".
   const formatted = Number(amount).toLocaleString('de-DE', { maximumFractionDigits: 0 });
-  return `Bewilligungssumme ${formatted} €`;
+  return `Bewilligungssumme: ${formatted} €`;
 }
 
 /**
