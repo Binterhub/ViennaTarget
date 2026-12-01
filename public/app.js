@@ -88,6 +88,11 @@ const el = {
   socialPreviewUrl: document.getElementById('social-preview-url'),
   socialPreviewOpen: document.getElementById('social-preview-open'),
   socialPreviewCopy: document.getElementById('social-preview-copy'),
+  pubsPreview: document.getElementById('pubs-preview'),
+  pubsPreviewClose: document.getElementById('pubs-preview-close'),
+  pubsPreviewTitle: document.getElementById('pubs-preview-title'),
+  pubsPreviewSub: document.getElementById('pubs-preview-sub'),
+  pubsPreviewList: document.getElementById('pubs-preview-list'),
 };
 
 /** Exact source labels for „Quelle: …“ hover tips (detail pane). */
@@ -490,6 +495,7 @@ function renderRelatedSourceBlock(label, sourceKey, items, mapItem) {
 
 /**
  * Compact related-data section for person detail (below Profile / FWF).
+ * PubMed is handled separately via "{n} Publikationen" + right-side pane.
  * Empty sources are omitted; failed enrichment shows a short note.
  */
 function renderRelatedBlock(evoid) {
@@ -497,16 +503,6 @@ function renderRelatedBlock(evoid) {
   const related = key ? state.relatedByEvoid.get(key) : null;
   if (!related) return '';
   const blocks = [
-    renderRelatedSourceBlock('PubMed', 'pubmed', related.pubmed, (item) =>
-      renderRelatedLinkItem(
-        item && (item.url || item.URL),
-        item && (item.title || item.Title),
-        [item && (item.journalFull || item.JournalFull), item && (item.datePublished || item.DatePublished)]
-          .map((v) => text(v).trim())
-          .filter(Boolean)
-          .join(' · ')
-      )
-    ),
     renderRelatedSourceBlock('YouTube', 'youtube', related.youtube, (item) =>
       renderRelatedLinkItem(
         item && (item.url || item.URL),
@@ -536,6 +532,113 @@ function renderRelatedBlock(evoid) {
   ].filter(Boolean);
   if (!blocks.length) return '';
   return `<div class="detail-related-block"><div class="detail-related-heading">Verwandte Daten</div>${blocks.join('')}</div>`;
+}
+
+function pubmedItemsForEvoid(evoid) {
+  const related = state.relatedByEvoid.get(text(evoid).trim());
+  return related && Array.isArray(related.pubmed) ? related.pubmed : [];
+}
+
+function pubmedDateMs(item) {
+  const raw = text(item && (item.datePublished || item.DatePublished)).trim();
+  if (!raw) return 0;
+  const t = Date.parse(raw);
+  return Number.isFinite(t) ? t : 0;
+}
+
+function formatPubmedDate(item) {
+  const raw = text(item && (item.datePublished || item.DatePublished)).trim();
+  if (!raw) return '';
+  const t = Date.parse(raw);
+  if (!Number.isFinite(t)) return raw.slice(0, 10);
+  try {
+    return new Date(t).toLocaleDateString('de-AT', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return raw.slice(0, 10);
+  }
+}
+
+function pubmedHref(item) {
+  const direct = text(item && (item.url || item.URL)).trim();
+  if (direct) return direct;
+  const id = item && (item.pubMedID || item.PubMedID || item.pubmedid);
+  if (id == null || id === '') return '';
+  return `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(String(id))}/`;
+}
+
+function sortedPubmedItems(items) {
+  return (items || [])
+    .slice()
+    .sort((a, b) => pubmedDateMs(b) - pubmedDateMs(a));
+}
+
+function renderPubsLink(evoid, count) {
+  if (!count) return '';
+  const label = `${count} Publikationen`;
+  return `<button type="button" class="detail-pubs-link" data-open-pubs="${escapeHtml(text(evoid))}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+}
+
+function setPubsPreviewLayoutOpen(open) {
+  document.body.classList.toggle(
+    'pubs-preview-open',
+    Boolean(open) && document.body.classList.contains('detail-open')
+  );
+}
+
+function closePubsPreview() {
+  if (!el.pubsPreview) return;
+  el.pubsPreview.hidden = true;
+  setPubsPreviewLayoutOpen(false);
+  document.querySelectorAll('.detail-pubs-link.is-active').forEach((node) => {
+    node.classList.remove('is-active');
+  });
+}
+
+function openPubsPreview(evoid) {
+  if (!el.pubsPreview || !el.pubsPreviewList) return;
+  const key = text(evoid).trim();
+  const items = sortedPubmedItems(pubmedItemsForEvoid(key));
+  if (!items.length) return;
+
+  closeSocialPreview();
+
+  const doc = findDoctorByEvoid(key);
+  const name = doc
+    ? [doc.title, doc.firstname, doc.lastname].map((v) => text(v).trim()).filter(Boolean).join(' ')
+    : '';
+  if (el.pubsPreviewTitle) {
+    el.pubsPreviewTitle.textContent = 'Publikationen';
+  }
+  if (el.pubsPreviewSub) {
+    el.pubsPreviewSub.textContent = name
+      ? `${items.length} · ${name} · neueste zuerst`
+      : `${items.length} · neueste zuerst`;
+  }
+
+  el.pubsPreviewList.innerHTML = items
+    .map((item) => {
+      const href = pubmedHref(item);
+      const title = text(item && (item.title || item.Title)).trim() || 'Ohne Titel';
+      const meta = [formatPubmedDate(item), text(item && (item.journalFull || item.JournalFull)).trim()]
+        .filter(Boolean)
+        .join(' · ');
+      const metaHtml = meta ? `<span class="pubs-preview-meta">${escapeHtml(meta)}</span>` : '';
+      if (!href) {
+        return `<li class="pubs-preview-item"><span>${escapeHtml(title)}</span>${metaHtml}</li>`;
+      }
+      return `<li class="pubs-preview-item"><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(title)}</a>${metaHtml}</li>`;
+    })
+    .join('');
+
+  el.pubsPreview.hidden = false;
+  setPubsPreviewLayoutOpen(true);
+  document.querySelectorAll('.detail-pubs-link').forEach((node) => {
+    node.classList.toggle('is-active', node.getAttribute('data-open-pubs') === key);
+  });
 }
 
 function formatFffAmount(amount) {
@@ -1507,6 +1610,7 @@ function hostFromHref(href) {
 
 function openSocialPreview({ href, icon, label }) {
   if (!el.socialPreview || !href) return;
+  closePubsPreview();
   const network = label || socialLabelForIcon(icon) || 'Profile';
   const kind = icon || socialIconFromUrl(href) || 'homepage';
   const host = hostFromHref(href);
@@ -1564,6 +1668,7 @@ async function copySocialPreviewLink() {
 function closeDoctorDetail() {
   if (!el.doctorDetail) return;
   closeSocialPreview();
+  closePubsPreview();
   el.doctorDetail.hidden = true;
   state.openEvoid = null;
   setDetailLayoutOpen(false);
@@ -1704,7 +1809,10 @@ async function openDoctorDetail(doc) {
   }
 
   const isSv = doctorHasPresence(doc, 'sv');
-  if (socialLinks.length || isSv) {
+  const evoidKey = doctorKey(doc);
+  const pubmedCount = pubmedItemsForEvoid(evoidKey).length;
+  const pubsLink = renderPubsLink(evoidKey, pubmedCount);
+  if (socialLinks.length || isSv || pubsLink) {
     const ordered = sortSocialLinksForProfile(socialLinks);
     const openAlexHasAwards = resolvedOpenAlexHasAwards(doc);
     const icons = [
@@ -1716,18 +1824,22 @@ async function openDoctorDetail(doc) {
       ),
       ...(isSv ? [renderSvProfileBadge()] : []),
     ].join('');
+    const iconsHtml = icons
+      ? `<div class="detail-social-icons">${icons}</div>`
+      : '';
     rows.push(
-      `<div class="detail-socials"><dt>Profile</dt><dd class="detail-social-list">${icons}</dd></div>`
+      `<div class="detail-socials"><dt>Profile</dt><dd class="detail-social-list">${iconsHtml}${pubsLink}</dd></div>`
     );
   }
   // FFF sits below Profile (and the photo/header above) as its own readable block with amounts.
   if (fffBlock) rows.push(fffBlock);
-  // PubMed / YouTube / WKO / TVPress — only when enrichment returned items.
+  // YouTube / WKO / TVPress — PubMed uses the dedicated publications pane.
   if (relatedBlock) rows.push(relatedBlock);
 
   el.doctorDetailFields.innerHTML = rows.join('') || '<div><dt>–</dt><dd class="doctor-detail-empty">Keine Felder</dd></div>';
-  state.openEvoid = doctorKey(doc);
+  state.openEvoid = evoidKey;
   closeSocialPreview();
+  closePubsPreview();
   el.doctorDetail.hidden = false;
   setDetailLayoutOpen(true);
   markOpenDoctorRow();
@@ -2079,12 +2191,21 @@ function bindEvents() {
   if (el.socialPreviewClose) {
     el.socialPreviewClose.addEventListener('click', closeSocialPreview);
   }
+  if (el.pubsPreviewClose) {
+    el.pubsPreviewClose.addEventListener('click', closePubsPreview);
+  }
   if (el.socialPreviewCopy) {
     el.socialPreviewCopy.addEventListener('click', () => {
       copySocialPreviewLink();
     });
   }
   function onSocialPreviewClick(event) {
+    const pubsBtn = event.target.closest('[data-open-pubs]');
+    if (pubsBtn) {
+      event.preventDefault();
+      openPubsPreview(pubsBtn.getAttribute('data-open-pubs'));
+      return;
+    }
     const link = event.target.closest('[data-social-preview]');
     if (!link) return;
     // Plain click → preview pane. Modified clicks → real target in a new tab.
@@ -2107,6 +2228,10 @@ function bindEvents() {
   }
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    if (el.pubsPreview && !el.pubsPreview.hidden) {
+      closePubsPreview();
+      return;
+    }
     if (el.socialPreview && !el.socialPreview.hidden) {
       closeSocialPreview();
       return;

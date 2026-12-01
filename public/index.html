@@ -242,6 +242,25 @@
       </div>
     </div>
 
+    <!-- PubMed publications: right-side pane (mutually exclusive with social preview). -->
+    <div id="pubs-preview" class="pubs-preview" hidden>
+      <div class="pubs-preview-toolbar">
+        <button type="button" id="pubs-preview-close" class="btn btn-secondary" aria-label="Publikationen schließen">
+          Schließen
+        </button>
+      </div>
+      <aside
+        class="pubs-preview-panel"
+        role="complementary"
+        aria-labelledby="pubs-preview-title"
+      >
+        <p class="pubs-preview-kicker">PubMed</p>
+        <h2 id="pubs-preview-title" class="pubs-preview-title">Publikationen</h2>
+        <p id="pubs-preview-sub" class="pubs-preview-sub"></p>
+        <ol id="pubs-preview-list" class="pubs-preview-list"></ol>
+      </aside>
+    </div>
+
     <!-- Link/profile preview: rightmost, to the right of Detail. -->
     <div id="social-preview" class="social-preview" hidden>
       <div class="social-preview-toolbar">
