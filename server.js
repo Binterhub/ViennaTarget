@@ -296,6 +296,11 @@ app.get(['/usecases', '/usecases.html'], (_req, res) => {
   res.sendFile(path.join(publicDir, 'usecases.html'));
 });
 
+// Glossar (after login) — Pharma-Produktmanagement terms used in the app
+app.get(['/glossar', '/glossar.html'], requireAuth, (_req, res) => {
+  res.sendFile(path.join(publicDir, 'glossar.html'));
+});
+
 // Protect app shell + authenticated static assets
 app.get('/', requireAuth, (_req, res) => {
   res.sendFile(path.join(publicDir, 'index.html'));
