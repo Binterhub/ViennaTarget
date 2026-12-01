@@ -647,7 +647,12 @@ function openPubsPreview(evoid) {
   el.pubsPreviewList.innerHTML = items
     .map((item) => {
       const href = pubmedHref(item);
-      const title = text(item && (item.title || item.Title)).trim() || 'Ohne Titel';
+      // Strip [ ] for display only — PubMed URL stays unchanged.
+      const title =
+        text(item && (item.title || item.Title))
+          .replace(/[\[\]]/g, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim() || 'Ohne Titel';
       const meta = [formatPubmedDate(item), text(item && (item.journalFull || item.JournalFull)).trim()]
         .filter(Boolean)
         .join(' · ');
