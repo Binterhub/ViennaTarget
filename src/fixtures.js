@@ -84,7 +84,7 @@ function buildMockDoctors() {
       lastname: 'Leitner',
       city: 'Wien',
       specialization: 'Innere Medizin',
-      additionalspecialization: 'Kardiologie',
+      additionalspecialization: 'Hepatologie',
     },
     {
       evoid: 2003,
@@ -94,8 +94,8 @@ function buildMockDoctors() {
       firstname: 'Paul',
       lastname: 'Gruber',
       city: 'Graz',
-      specialization: 'Anästhesiologie und Intensivmedizin',
-      additionalspecialization: 'Intensivmedizin',
+      specialization: 'Innere Medizin',
+      additionalspecialization: 'Nephrologie',
     },
     {
       evoid: 2004,
@@ -105,7 +105,7 @@ function buildMockDoctors() {
       firstname: 'Nina',
       lastname: 'Fuchs',
       city: 'Linz',
-      specialization: 'Neurologie',
+      specialization: 'Viszeralchirurgie',
       additionalspecialization: '',
     },
     {

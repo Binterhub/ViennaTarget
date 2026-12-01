@@ -1,9 +1,19 @@
 'use strict';
 
-/** Actual Zusatzfach filter value sent to / matched against DataMatcher data. */
+/** Actual Zusatzfach filter value for Poractant alfa (default product focus). */
 const FOCUS_ZUSATZFACH = 'Neonatologie und Pädiatrische Intensivmedizin';
-/** Visible product focus label in the UI (not the raw Zusatzfach string). */
-const FOCUS_LABEL = 'Fokus: Poractant alfa';
+/** Visible product focus labels in the UI (not the raw specialty strings). */
+const PRODUCT_FOCI = {
+  poractant: {
+    id: 'poractant',
+    label: 'Fokus: Poractant alfa',
+  },
+  tacrolimus: {
+    id: 'tacrolimus',
+    label: 'Fokus: Tacrolimus',
+  },
+};
+const FOCUS_LABEL = PRODUCT_FOCI.poractant.label;
 /** Official BASG/AGES Arzneispezialitätenregister Fachinformation (Curosurf / Poractant alfa). */
 const PRODUKTINFO_FACHINFO_URL =
   'https://medikamente.basg.gv.at/documents/1-20927__DOTC_FACH_INFO.pdf';
@@ -15,6 +25,7 @@ const FOCUS_ZUSATZFACH_ALIASES = [
   'Neonatologie und pädiatrische Intensivmedizin',
 ];
 
+const TACROLIMUS_ZUSATZFACH = ['Hepatologie', 'Nephrologie'];
 
 const state = {
   doctors: [],
@@ -28,6 +39,8 @@ const state = {
   chartExpanded: false,
   fetchedAt: null,
   focus: FOCUS_ZUSATZFACH,
+  /** Active product focus: poractant (default) | tacrolimus */
+  productFocus: 'poractant',
   focusOnly: true,
   openEvoid: null,
   /** When h-Index presence filter is on: { sortKey, sortDir } to restore later. */
@@ -62,6 +75,9 @@ const el = {
   moreFiltersToggle: document.getElementById('more-filters-toggle'),
   moreFiltersPanel: document.getElementById('more-filters-panel'),
   moreFiltersHint: document.getElementById('more-filters-hint'),
+  focusNote: document.getElementById('focus-note'),
+  productFocusButtons: () =>
+    Array.from(document.querySelectorAll('[data-product-focus]')),
   presenceChecks: () =>
     Array.from(document.querySelectorAll('input[name="presence"][type="checkbox"]')),
   btnLogout: document.getElementById('btn-logout'),
@@ -1141,8 +1157,68 @@ function hasFocusZusatzfach(doc) {
     .some((part) => aliases.some((focus) => part === focus || part.includes(focus)));
 }
 
+function hasTacrolimusZusatzfach(doc) {
+  const raw = text(doc.additionalspecialization);
+  if (!raw) return false;
+  const targets = TACROLIMUS_ZUSATZFACH.map((s) => normalize(s));
+  return raw
+    .split(',')
+    .map((part) => normalize(part))
+    .some((part) => targets.some((target) => part === target || part.includes(target)));
+}
+
+function hasTacrolimusHauptfach(doc) {
+  const raw = normalize(doc.specialization);
+  return Boolean(raw) && raw.includes('viszeralchirurgie');
+}
+
+function matchesTacrolimusFocus(doc) {
+  return hasTacrolimusZusatzfach(doc) || hasTacrolimusHauptfach(doc);
+}
+
+function matchesActiveProductFocus(doc) {
+  if (state.productFocus === 'tacrolimus') return matchesTacrolimusFocus(doc);
+  return hasFocusZusatzfach(doc);
+}
+
+function activeProductFocusMeta() {
+  return PRODUCT_FOCI[state.productFocus] || PRODUCT_FOCI.poractant;
+}
+
 function countFocusDoctors() {
-  return state.doctors.filter(hasFocusZusatzfach).length;
+  return state.doctors.filter(matchesActiveProductFocus).length;
+}
+
+function syncProductFocusUi() {
+  const meta = activeProductFocusMeta();
+  el.productFocusButtons().forEach((btn) => {
+    const active = btn.getAttribute('data-product-focus') === meta.id;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  if (el.focusNote) {
+    el.focusNote.innerHTML = `Aktiv: <strong>${escapeHtml(meta.label)}</strong>`;
+  }
+  document.title = `EvoEdge – ${meta.label}`;
+}
+
+function setProductFocus(focusId, { refresh = true } = {}) {
+  const next = PRODUCT_FOCI[focusId] ? focusId : 'poractant';
+  if (state.productFocus === next && refresh) {
+    syncProductFocusUi();
+    return;
+  }
+  state.productFocus = next;
+  state.focusOnly = true;
+  state.page = 1;
+  // Ort filters are focus-specific; clear so switching products doesn't leave an empty list.
+  if (el.filterCity) {
+    el.filterCity.value = '';
+    el.filterCity.dataset.exact = '';
+  }
+  closeDoctorDetail();
+  syncProductFocusUi();
+  if (refresh) refreshView();
 }
 
 function applyOptionalFields() {
@@ -1186,6 +1262,8 @@ function populateFilterOptions({ applyFocusDefault = false } = {}) {
 
 function selectFocusZusatzfach() {
   state.focusOnly = true;
+  if (!PRODUCT_FOCI[state.productFocus]) state.productFocus = 'poractant';
+  syncProductFocusUi();
 }
 
 function matchesFilters(doc) {
@@ -1231,7 +1309,7 @@ function matchesFilters(doc) {
     }
   }
 
-  if (state.focusOnly && !hasFocusZusatzfach(doc)) return false;
+  if (state.focusOnly && !matchesActiveProductFocus(doc)) return false;
 
   const selectedPresence = getSelectedPresenceFilters();
   if (selectedPresence.length > 0) {
@@ -2297,6 +2375,8 @@ async function loadDoctors({ refresh = false } = {}) {
     el.lastUpdated.textContent = formatUpdated(data.fetchedAt);
 
     const focusCount = countFocusDoctors();
+    const focusLabel = activeProductFocusMeta().label;
+    syncProductFocusUi();
 
     if (data.warning) {
       showBanner(data.warning, 'warn');
@@ -2307,8 +2387,8 @@ async function loadDoctors({ refresh = false } = {}) {
     } else {
       showBanner(
         data.fromCache
-          ? `Daten aus dem Cache (${state.doctors.length} gesamt, ${focusCount} mit Fokus-Zusatzfach).`
-          : `${state.doctors.length} Ärztinnen und Ärzte geladen · ${focusCount} mit „${FOCUS_LABEL}“.`,
+          ? `Daten aus dem Cache (${state.doctors.length} gesamt, ${focusCount} mit ${focusLabel}).`
+          : `${state.doctors.length} Ärztinnen und Ärzte geladen · ${focusCount} mit „${focusLabel}“.`,
         'info'
       );
       setTimeout(() => showBanner(''), 5000);
@@ -2355,6 +2435,12 @@ function setMoreFiltersExpanded(expanded) {
 
 function bindEvents() {
   applyChartExpandedUi();
+  syncProductFocusUi();
+  el.productFocusButtons().forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setProductFocus(btn.getAttribute('data-product-focus'));
+    });
+  });
   if (el.chartToggle) {
     el.chartToggle.addEventListener('click', () => {
       toggleChartExpanded();

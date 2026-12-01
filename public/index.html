@@ -23,9 +23,24 @@
             <a href="/" class="brand-home" aria-label="Zur Startseite">
               <img class="brand-logo" src="/assets/evoedge-logo.jpg" alt="EvoEdge" width="1024" height="341" />
             </a>
-            <span class="brand-sep"> – </span><span class="brand-tagline">Healthcare &amp; Pharma Intelligence</span>
-            <span class="brand-meta">Data Compliance Analytics</span>
-            <h1 class="brand-focus">Fokus: Poractant alfa</h1>
+            <div class="brand-foci" role="group" aria-label="Produktfokus">
+              <button
+                type="button"
+                class="brand-focus-btn is-active"
+                data-product-focus="poractant"
+                aria-pressed="true"
+              >
+                Fokus: Poractant alfa
+              </button>
+              <button
+                type="button"
+                class="brand-focus-btn"
+                data-product-focus="tacrolimus"
+                aria-pressed="false"
+              >
+                Fokus: Tacrolimus
+              </button>
+            </div>
           </div>
           <div class="header-actions">
             <a
@@ -65,8 +80,8 @@
       <section class="filters filters-compact" aria-label="Filter">
         <div class="filters-heading">
           <h2 class="section-title">Suche &amp; Filter</h2>
-          <p class="focus-note">
-            Standard: <strong>Fokus: Poractant alfa</strong>
+          <p class="focus-note" id="focus-note">
+            Aktiv: <strong>Fokus: Poractant alfa</strong>
           </p>
         </div>
         <form id="filter-form" class="filter-form" autocomplete="off">

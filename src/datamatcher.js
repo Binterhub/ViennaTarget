@@ -131,9 +131,11 @@ class DataMatcherClient {
   }
 
   /**
-   * Fokus-only search jobs: Zusatzfach / Additivfach Neonatologie und Pädiatrische Intensivmedizin.
+   * Product-focus search jobs:
+   * - Poractant alfa → Zusatzfach Neonatologie und Pädiatrische Intensivmedizin
+   * - Tacrolimus → Zusatzfach Hepatologie / Nephrologie OR Hauptfach Viszeralchirurgie
    * Do NOT seed every Hauptfach — that pulls the full ~35k Austria corpus.
-   * Country alone is rejected by upstream; pair country + additionalspecialization.
+   * Country alone is rejected by upstream; pair country + specialization fields.
    */
   buildSearchJobs() {
     const country = config.country;
@@ -142,17 +144,31 @@ class DataMatcherClient {
 
     if (focus) {
       jobs.push({
-        label: 'focus',
+        label: 'poractant-focus',
         payload: [{ country, additionalspecialization: focus }],
       });
       // Typo / alternate casing variants seen in older data.
       for (const alias of FOCUS_ADDITIVFACH_ALIASES) {
         if (alias === focus) continue;
         jobs.push({
-          label: `focus-alias:${alias}`,
+          label: `poractant-alias:${alias}`,
           payload: [{ country, additionalspecialization: alias }],
         });
       }
+    }
+
+    for (const zusatz of config.tacrolimusAdditionalSpecializations || []) {
+      jobs.push({
+        label: `tacrolimus-zusatz:${zusatz}`,
+        payload: [{ country, additionalspecialization: zusatz }],
+      });
+    }
+
+    for (const haupt of config.tacrolimusSpecializationSeeds || []) {
+      jobs.push({
+        label: `tacrolimus-haupt:${haupt}`,
+        payload: [{ country, specialization: haupt }],
+      });
     }
 
     return jobs;
@@ -309,8 +325,8 @@ class DataMatcherClient {
   }
 
   /**
-   * Pull only HCPs with Fokus Additivfach (Zusatzfach) Neonatologie und Pädiatrische Intensivmedizin.
-   * Dedupes by evoid and re-checks additionalspecialization client-side.
+   * Pull HCPs for Poractant alfa + Tacrolimus product foci.
+   * Dedupes by evoid and re-checks specialty match server-side.
    * Related data is NOT loaded here — use fetchRelatedForEvoids for the current page.
    */
   async fetchAllFocusDoctors() {
@@ -330,11 +346,11 @@ class DataMatcherClient {
       }
     }
 
-    const doctors = Array.from(byId.values()).filter(hasFocusAdditivfach);
+    const doctors = Array.from(byId.values()).filter(matchesAnyProductFocus);
     if (doctors.length === 0) {
       const error = new Error(
         errors[0] ||
-          'Keine Fokus-HCPs (Additivfach Neonatologie und Pädiatrische Intensivmedizin) von der DataMatcherAPI erhalten.'
+          'Keine Fokus-HCPs (Poractant alfa / Tacrolimus) von der DataMatcherAPI erhalten.'
       );
       error.code = 'SEARCH_FAILED';
       error.status = 502;
@@ -371,6 +387,31 @@ function hasFocusAdditivfach(doc) {
     .split(',')
     .map((part) => normalizeAdditivfachPart(part))
     .some((part) => aliases.some((alias) => part === alias || part.includes(alias)));
+}
+
+function hasTacrolimusZusatzfach(doc) {
+  const raw = doc && doc.additionalspecialization != null ? String(doc.additionalspecialization) : '';
+  if (!raw.trim()) return false;
+  const targets = (config.tacrolimusAdditionalSpecializations || []).map(normalizeAdditivfachPart);
+  return raw
+    .split(',')
+    .map((part) => normalizeAdditivfachPart(part))
+    .some((part) => targets.some((target) => part === target || part.includes(target)));
+}
+
+function hasTacrolimusHauptfach(doc) {
+  const raw = doc && doc.specialization != null ? String(doc.specialization) : '';
+  if (!raw.trim()) return false;
+  const norm = normalizeAdditivfachPart(raw);
+  return norm.includes('viszeralchirurgie');
+}
+
+function matchesTacrolimusFocus(doc) {
+  return hasTacrolimusZusatzfach(doc) || hasTacrolimusHauptfach(doc);
+}
+
+function matchesAnyProductFocus(doc) {
+  return hasFocusAdditivfach(doc) || matchesTacrolimusFocus(doc);
 }
 
 function asRelatedArray(value) {
@@ -456,6 +497,10 @@ module.exports = {
   detectOptionalFields,
   normalizeDoctorRow,
   hasFocusAdditivfach,
+  hasTacrolimusZusatzfach,
+  hasTacrolimusHauptfach,
+  matchesTacrolimusFocus,
+  matchesAnyProductFocus,
   FOCUS_ADDITIVFACH_ALIASES,
   RELATED_EVOID_CHUNK,
   AUSTRIA_SPECIALIZATION_SEEDS,

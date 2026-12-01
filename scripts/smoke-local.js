@@ -91,6 +91,12 @@ async function main() {
   if (!appHtml.includes('Fokus: Poractant alfa')) {
     fail('app page missing Fokus: Poractant alfa label');
   }
+  if (!appHtml.includes('Fokus: Tacrolimus')) {
+    fail('app page missing Fokus: Tacrolimus label');
+  }
+  if (appHtml.includes('Data Compliance Analytics')) {
+    fail('app header still shows Data Compliance Analytics');
+  }
   ok('authenticated app shell + EvoEdge logo');
 
   const doctors = await fetch(`${base}/api/doctors`, {

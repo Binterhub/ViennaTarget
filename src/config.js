@@ -7,9 +7,18 @@ function positiveInt(value, fallback) {
   return Number.isFinite(n) && n > 0 ? n : fallback;
 }
 
-/** Fixed Zusatzfach / additionalspecialization used for all NeoTarget searches. */
+/** Fixed Zusatzfach / additionalspecialization used for Poractant alfa (default). */
 const FOCUS_ADDITIONAL_SPECIALIZATION =
   'Neonatologie und Pädiatrische Intensivmedizin';
+
+/** Tacrolimus corpus: Zusatzfach Hepatologie / Nephrologie. */
+const TACROLIMUS_ADDITIONAL_SPECIALIZATIONS = ['Hepatologie', 'Nephrologie'];
+
+/** Tacrolimus corpus: Hauptfach containing Viszeralchirurgie. */
+const TACROLIMUS_SPECIALIZATION_SEEDS = [
+  'Viszeralchirurgie',
+  'Allgemeinchirurgie und Viszeralchirurgie',
+];
 
 /** Dev-only fallback — never allowed when NODE_ENV=production. */
 const DEFAULT_SESSION_SECRET = 'neotarget-dev-session-secret-change-me';
@@ -23,6 +32,8 @@ const config = {
   apiTimeoutMs: positiveInt(process.env.API_TIMEOUT_MS, 30000),
   pageSize: 500,
   focusAdditionalSpecialization: FOCUS_ADDITIONAL_SPECIALIZATION,
+  tacrolimusAdditionalSpecializations: TACROLIMUS_ADDITIONAL_SPECIALIZATIONS,
+  tacrolimusSpecializationSeeds: TACROLIMUS_SPECIALIZATION_SEEDS,
   country: process.env.SEARCH_COUNTRY || 'Austria',
   /** Simple shared password gate (never expose to the browser). */
   appPassword: process.env.APP_PASSWORD || '',
@@ -57,6 +68,8 @@ module.exports = {
   config,
   hasApiCredentials,
   FOCUS_ADDITIONAL_SPECIALIZATION,
+  TACROLIMUS_ADDITIONAL_SPECIALIZATIONS,
+  TACROLIMUS_SPECIALIZATION_SEEDS,
   DEFAULT_SESSION_SECRET,
   assertProductionSecrets,
 };
