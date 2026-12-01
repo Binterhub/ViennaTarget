@@ -19,15 +19,10 @@ function showError(message) {
 function setPasswordVisible(visible) {
   password.type = visible ? 'text' : 'password';
   togglePassword.setAttribute('aria-pressed', visible ? 'true' : 'false');
-  togglePassword.setAttribute(
-    'aria-label',
-    visible ? 'Passwort verbergen' : 'Passwort anzeigen'
-  );
-  togglePassword.title = visible ? 'Passwort verbergen' : 'Passwort anzeigen';
-  const eye = togglePassword.querySelector('.icon-eye');
-  const eyeOff = togglePassword.querySelector('.icon-eye-off');
-  if (eye) eye.hidden = visible;
-  if (eyeOff) eyeOff.hidden = !visible;
+  const label = visible ? 'Passwort verbergen' : 'Passwort anzeigen';
+  togglePassword.setAttribute('aria-label', label);
+  togglePassword.title = label;
+  togglePassword.textContent = visible ? 'Verbergen' : 'Anzeigen';
 }
 
 if (togglePassword) {
