@@ -1167,9 +1167,9 @@ td.empty {
 /* PubMed wordmark — source already has transparent bg (no black box). */
 .pubs-preview-logo {
   display: block;
-  height: 1.55rem;
+  height: 2.35rem;
   width: auto;
-  max-width: min(10rem, 70%);
+  max-width: min(15rem, 85%);
   object-fit: contain;
   object-position: left center;
   margin: 0.1rem 0 0;
