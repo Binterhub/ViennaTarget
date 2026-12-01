@@ -182,6 +182,13 @@ app.get('/api/doctors', apiLimiter, requireAuth, async (_req, res) => {
   res.setHeader('Pragma', 'no-cache');
   try {
     const data = await loadDoctors();
+    // Upstream filter-variant skips stay in server logs only — do not banner users.
+    if (data.upstreamNotes && data.upstreamNotes.length) {
+      console.warn(
+        `DataMatcher filter variants skipped (${data.upstreamNotes.length}):`,
+        data.upstreamNotes.slice(0, 3).join(' | ')
+      );
+    }
     res.json({
       success: true,
       doctors: data.doctors,
@@ -192,9 +199,7 @@ app.get('/api/doctors', apiLimiter, requireAuth, async (_req, res) => {
       country: data.country || config.country,
       fromCache: false,
       stale: false,
-      warning: data.upstreamNotes && data.upstreamNotes.length
-        ? `Teilweise Filterübersprungen nach API/DB-Änderung (${data.upstreamNotes.length}).`
-        : null,
+      warning: null,
       error: null,
     });
   } catch (err) {
