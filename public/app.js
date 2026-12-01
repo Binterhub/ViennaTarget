@@ -106,7 +106,8 @@ const SOCIAL_SOURCE_TIP_BY_ICON = {
 
 /** Preferred display order / labels for known API person fields (case-insensitive lookup). */
 const DETAIL_FIELD_DEFS = [
-  { keys: ['evoid', 'evoId', 'EVOID'], label: 'EVO-ID', compact: true },
+  // EVO-ID is available in the table / filters — omit from person details pane.
+  { keys: ['evoid', 'evoId', 'EVOID'], label: 'EVO-ID', headerOnly: true, compact: true },
   // Titel / Vorname / Nachname are shown in the header only.
   { keys: ['title', 'Title'], label: 'Titel', headerOnly: true },
   { keys: ['firstname', 'firstName', 'FirstName'], label: 'Vorname', headerOnly: true },
