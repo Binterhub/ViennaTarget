@@ -214,16 +214,16 @@
 
     <div id="doctor-detail" class="doctor-detail" hidden>
       <div class="doctor-detail-shell">
-        <div class="doctor-detail-toolbar">
-          <button type="button" id="doctor-detail-close" class="btn btn-secondary" aria-label="Details schließen">
-            Schließen
-          </button>
-        </div>
         <aside
           class="doctor-detail-panel"
           role="complementary"
           aria-labelledby="doctor-detail-title"
         >
+          <div class="doctor-detail-actions">
+            <button type="button" id="doctor-detail-close" class="btn btn-secondary doctor-detail-close" aria-label="Details schließen">
+              Schließen
+            </button>
+          </div>
           <header class="doctor-detail-header">
             <a id="doctor-detail-photo" class="doctor-detail-photo" hidden target="_blank" rel="noopener noreferrer"></a>
             <div
@@ -232,7 +232,6 @@
               title="Quelle: ÖÄK"
               data-tip="Quelle: ÖÄK"
             >
-              <p class="doctor-detail-kicker">Personendetails</p>
               <h2 id="doctor-detail-title">–</h2>
               <p id="doctor-detail-sub" class="doctor-detail-sub"></p>
               <div id="doctor-detail-specialties" class="doctor-detail-specialties" hidden></div>
