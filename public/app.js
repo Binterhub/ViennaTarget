@@ -36,6 +36,9 @@ const state = {
   relatedByEvoid: new Map(),
   relatedEnrichment: null,
   relatedInflight: null,
+  /** FWF Forschungsradar projects keyed by normalized ORCID. */
+  fffByOrcid: new Map(),
+  fffInflight: null,
 };
 
 const el = {
@@ -379,17 +382,61 @@ function doctorOrcid(doc) {
 
 async function fetchFffProjects(orcid) {
   if (!orcid) return [];
+  if (state.fffByOrcid.has(orcid)) return state.fffByOrcid.get(orcid) || [];
   try {
     const res = await fetch(`/api/fff?orcid=${encodeURIComponent(orcid)}`, {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     });
-    if (!res.ok) return [];
+    if (!res.ok) {
+      state.fffByOrcid.set(orcid, []);
+      return [];
+    }
     const data = await res.json();
-    return Array.isArray(data.projects) ? data.projects : [];
+    const projects = Array.isArray(data.projects) ? data.projects : [];
+    state.fffByOrcid.set(orcid, projects);
+    return projects;
   } catch {
+    state.fffByOrcid.set(orcid, []);
     return [];
   }
+}
+
+/** Resolve FWF presence for all ORCIDs in the doctor set (cached; small concurrency). */
+async function ensureFffPresenceForDoctors(docs) {
+  const orcids = [
+    ...new Set((docs || []).map((d) => doctorOrcid(d)).filter(Boolean)),
+  ].filter((orcid) => !state.fffByOrcid.has(orcid));
+  if (!orcids.length) return;
+
+  const run = (async () => {
+    const concurrency = 5;
+    let idx = 0;
+    async function worker() {
+      while (idx < orcids.length) {
+        const i = idx;
+        idx += 1;
+        await fetchFffProjects(orcids[i]);
+      }
+    }
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, orcids.length) }, () => worker())
+    );
+  })();
+
+  state.fffInflight = run;
+  try {
+    await run;
+  } finally {
+    if (state.fffInflight === run) state.fffInflight = null;
+  }
+}
+
+function doctorHasFwfFunding(doc) {
+  const orcid = doctorOrcid(doc);
+  if (!orcid) return false;
+  const projects = state.fffByOrcid.get(orcid);
+  return Array.isArray(projects) && projects.length > 0;
 }
 
 function emptyRelatedPayload() {
@@ -1257,6 +1304,8 @@ function doctorHasPresence(doc, kind) {
       const n = Number(String(raw).replace(',', '.'));
       return Number.isFinite(n) && n > 0;
     }
+    case 'fwf':
+      return doctorHasFwfFunding(doc);
     default:
       return false;
   }
@@ -2320,8 +2369,14 @@ function bindEvents() {
     });
   }
 
-  const onFilterChange = () => {
+  const onFilterChange = async () => {
     state.page = 1;
+    // FWF presence needs ORCID→Forschungsradar lookup (cached after first resolve).
+    if (getSelectedPresenceFilters().includes('fwf')) {
+      showBanner('FWF-Förderungen werden geprüft…', 'loading');
+      await ensureFffPresenceForDoctors(state.doctors);
+      showBanner('');
+    }
     refreshView();
   };
 
