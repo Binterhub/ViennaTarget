@@ -221,6 +221,17 @@
         margin-top: 0.35rem;
       }
 
+      .legal-address {
+        margin: 0.35rem 0 0;
+        font-size: 1.02rem;
+        line-height: 1.65;
+        color: var(--ink);
+      }
+
+      .ds-obfuscated-mail {
+        word-break: break-all;
+      }
+
       .legal-principle {
         margin-top: 1.25rem !important;
         padding: 0.9rem 1rem;
@@ -436,10 +447,42 @@
         <p>Die Informationspflichten gemäß Art. 12–14 DSGVO bleiben unberührt.</p>
 
         <h3 id="kontakt">10. Verantwortlicher und Datenschutzkontakt</h3>
-        <p>Evolantis IT-Solutions GmbH</p>
-        <p>Anschrift: [Unternehmensanschrift]</p>
-        <p>Website: www.evolantis.com</p>
-        <p>Datenschutzkontakt: [E-Mail-Adresse]</p>
+        <p class="legal-address">
+          Evolantis IT-Solutions GmbH<br />
+          Carl-Appel-Straße 5/502<br />
+          1100 Wien, Österreich
+        </p>
+        <p>
+          Website:
+          <a href="https://www.evolantis.com" target="_blank" rel="noopener noreferrer">www.evolantis.com</a>
+        </p>
+        <p>
+          Datenschutzkontakt:
+          <a
+            id="ds-contact-mail"
+            class="ds-obfuscated-mail"
+            href="#"
+            data-u="&#112;&#101;&#116;&#101;&#114;&#46;&#98;&#105;&#110;&#116;&#101;&#114;"
+            data-d="&#101;&#118;&#111;&#108;&#97;&#110;&#116;&#105;&#115;&#46;&#99;&#111;&#109;"
+            >&#91;E-Mail&#93;</a>
+        </p>
+        <script>
+          (function () {
+            var el = document.getElementById('ds-contact-mail');
+            if (!el) return;
+            var decode = function (value) {
+              var t = document.createElement('textarea');
+              t.innerHTML = value || '';
+              return t.value;
+            };
+            var user = decode(el.getAttribute('data-u'));
+            var domain = decode(el.getAttribute('data-d'));
+            if (!user || !domain) return;
+            var addr = user + String.fromCharCode(64) + domain;
+            el.setAttribute('href', 'mailto:' + addr);
+            el.textContent = addr;
+          })();
+        </script>
 
         <h3>Unser Leitprinzip</h3>
         <p class="legal-principle">
