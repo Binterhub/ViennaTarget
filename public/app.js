@@ -540,7 +540,7 @@ function renderRelatedBlock(evoid) {
           .join(' · ')
       )
     ),
-    renderRelatedSourceBlock('TV / Presse', 'tvpress', related.tvpress, (item) =>
+    renderRelatedSourceBlock('Medienpräsenz (Presse, TV)', 'tvpress', related.tvpress, (item) =>
       renderRelatedLinkItem(
         item && (item.url || item.URL),
         item && (item.title || item.Title),
