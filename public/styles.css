@@ -405,8 +405,9 @@ body {
 
 .chart-wrap.is-expanded {
   grid-column: 1 / -1;
-  max-width: min(40rem, 100%);
+  max-width: min(44rem, 100%);
   justify-self: start;
+  padding: 0.55rem 0.75rem 0.7rem;
 }
 
 .chart-toggle {
@@ -455,11 +456,13 @@ body {
 
 .chart-wrap.is-expanded .chart-body {
   display: block;
+  margin-top: 0.55rem;
 }
 
 .chart-wrap.is-expanded .chart-filter-hint {
-  margin: 0 0 0.55rem;
-  font-size: 0.84rem;
+  margin: 0 0 0.85rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
 
 .chart-scroll {
@@ -469,7 +472,8 @@ body {
 }
 
 .chart-wrap.is-expanded .chart-scroll {
-  max-height: min(36rem, 70vh);
+  max-height: min(42rem, 72vh);
+  padding: 0.15rem 0.35rem 0.35rem 0.1rem;
 }
 
 .chart-wrap canvas {

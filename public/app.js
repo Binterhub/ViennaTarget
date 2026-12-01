@@ -1600,7 +1600,8 @@ const hcpCountLabelsPlugin = {
 function chartPixelHeight(rowCount, expanded) {
   if (!expanded) return 72;
   const rows = Math.max(rowCount, 1);
-  return Math.max(220, rows * 30 + 20);
+  // More vertical room per Ort so expanded ranking is easier to scan/click.
+  return Math.max(260, rows * 40 + 36);
 }
 
 function applyChartCanvasHeight(rowCount) {
@@ -1637,11 +1638,11 @@ function filterByCityFromChart(cityLabel) {
 function chartBarMetrics(expanded) {
   if (expanded) {
     return {
-      barPercentage: 0.88,
-      categoryPercentage: 0.9,
-      maxBarThickness: 42,
+      barPercentage: 0.72,
+      categoryPercentage: 0.78,
+      maxBarThickness: 28,
       tickFont: 13,
-      valuePadRight: 28,
+      valuePadRight: 32,
       labelMax: 32,
     };
   }
