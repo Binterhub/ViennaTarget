@@ -1245,7 +1245,9 @@ td.empty {
 }
 
 .detail-pubs-link {
-  display: inline;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1259,15 +1261,39 @@ td.empty {
   text-decoration: none;
 }
 
+.detail-pubs-link-cue {
+  display: inline-block;
+  width: 0.38em;
+  height: 0.38em;
+  margin-top: -0.08em;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  transform: rotate(-45deg);
+  flex: 0 0 auto;
+  opacity: 0.85;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
 .detail-pubs-link:hover,
 .detail-pubs-link:focus-visible {
   text-decoration: underline;
   color: var(--accent-deep);
 }
 
+.detail-pubs-link:hover .detail-pubs-link-cue,
+.detail-pubs-link:focus-visible .detail-pubs-link-cue {
+  opacity: 1;
+}
+
 .detail-pubs-link.is-active {
   color: var(--accent-deep);
   text-decoration: underline;
+}
+
+.detail-pubs-link.is-active .detail-pubs-link-cue {
+  transform: rotate(45deg);
+  margin-top: -0.18em;
+  opacity: 1;
 }
 
 .detail-profile-meta-sep {

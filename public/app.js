@@ -773,7 +773,7 @@ function sortedPubmedItems(items) {
 function renderPubsLink(evoid, count) {
   if (!count) return '';
   const label = `${count} Publikationen`;
-  return `<button type="button" class="detail-pubs-link" data-open-pubs="${escapeHtml(text(evoid))}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
+  return `<button type="button" class="detail-pubs-link" data-open-pubs="${escapeHtml(text(evoid))}" aria-label="${escapeHtml(label)} öffnen">${escapeHtml(label)}<span class="detail-pubs-link-cue" aria-hidden="true"></span></button>`;
 }
 
 /** Compact meta: "{n} Publikationen" with small "h-Index:" beside it (omit 0/null/empty). */
