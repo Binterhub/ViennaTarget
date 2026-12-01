@@ -1154,14 +1154,24 @@ td.empty {
   object-fit: contain;
 }
 
-.social-preview-kicker,
-.pubs-preview-kicker {
+.social-preview-kicker {
   margin: 0.35rem 0 0;
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
   font-weight: 600;
+}
+
+/* PubMed wordmark — source already has transparent bg (no black box). */
+.pubs-preview-logo {
+  display: block;
+  height: 1.55rem;
+  width: auto;
+  max-width: min(10rem, 70%);
+  object-fit: contain;
+  object-position: left center;
+  margin: 0.1rem 0 0;
 }
 
 .social-preview-title,
