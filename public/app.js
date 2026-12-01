@@ -1931,7 +1931,7 @@ async function openDoctorDetail(doc) {
       ? `<div class="detail-social-icons">${icons}</div>`
       : '';
     rows.push(
-      `<div class="detail-socials"><dt>Profile</dt><dd class="detail-social-list">${iconsHtml}</dd></div>`
+      `<div class="detail-socials"><div class="detail-social-list">${iconsHtml}</div></div>`
     );
   }
   // Publikationen + h-Index: own left-aligned row (not nested under Profile icons).

@@ -1281,17 +1281,26 @@ td.empty {
   letter-spacing: 0.01em;
 }
 
-.detail-socials dd.detail-social-list {
+.doctor-detail-fields > .detail-socials {
+  display: block;
+  grid-column: 1 / -1;
+  padding: 0.35rem 0 0.55rem;
+  border-bottom: 1px solid #e4eeec;
+}
+
+.detail-socials .detail-social-list {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 0.2rem;
+  margin: 0;
 }
 
 .detail-socials .detail-social-icons {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: 0.5rem;
 }
 
