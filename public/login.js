@@ -22,7 +22,6 @@ function setPasswordVisible(visible) {
   const label = visible ? 'Passwort verbergen' : 'Passwort anzeigen';
   togglePassword.setAttribute('aria-label', label);
   togglePassword.title = label;
-  togglePassword.textContent = visible ? 'Verbergen' : 'Anzeigen';
 }
 
 if (togglePassword) {
