@@ -31,8 +31,8 @@ const state = {
   doctors: [],
   fields: { postalCode: false, gender: false, postalKey: null, genderKey: null },
   filtered: [],
-  sortKey: 'title',
-  sortDir: 'asc',
+  sortKey: 'hindex',
+  sortDir: 'desc',
   page: 1,
   pageSize: 50,
   chart: null,
@@ -1516,9 +1516,10 @@ function sortDoctors(list) {
     } else if (sortKey === 'hindex') {
       const na = hindexNumber(a);
       const nb = hindexNumber(b);
+      // Missing h-Index always last, whether asc or desc (highest-first default).
       if (na == null && nb == null) cmp = 0;
-      else if (na == null) cmp = 1;
-      else if (nb == null) cmp = -1;
+      else if (na == null) return 1;
+      else if (nb == null) return -1;
       else cmp = na - nb;
     } else {
       cmp = compareDe(sortValue(a, sortKey), sortValue(b, sortKey));
@@ -2434,8 +2435,8 @@ function resetFiltersToFocus() {
   setMoreFiltersExpanded(false);
   selectFocusZusatzfach();
   state.sortBeforeHindex = null;
-  state.sortKey = 'title';
-  state.sortDir = 'asc';
+  state.sortKey = 'hindex';
+  state.sortDir = 'desc';
   state.page = 1;
   updateSortHeaders();
   refreshView();
