@@ -1584,7 +1584,10 @@ function markOpenDoctorRow() {
 
 function setDetailLayoutOpen(open) {
   document.body.classList.toggle('detail-open', Boolean(open));
-  if (!open) document.body.classList.remove('social-preview-open');
+  if (!open) {
+    document.body.classList.remove('social-preview-open');
+    document.body.classList.remove('pubs-preview-open');
+  }
 }
 
 function setSocialPreviewLayoutOpen(open) {
