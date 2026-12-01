@@ -163,6 +163,8 @@ const DETAIL_OMITTED_KEY_SET = new Set(
   DETAIL_OMITTED_KEYS.map((k) => k.toLocaleLowerCase('en-US'))
 );
 
+const RELATED_PREVIEW_LIMIT = 5;
+
 function sourceTipText(sourceLabel) {
   return `Quelle: ${sourceLabel}`;
 }
@@ -480,6 +482,77 @@ function syncPubsLinkInOpenDetail(evoid) {
   }
   if (existing) existing.outerHTML = html;
   else socials.insertAdjacentHTML('beforeend', html);
+}
+
+function relatedStatusLabel(source) {
+  const status = state.relatedEnrichment && state.relatedEnrichment[source];
+  if (status === 'failed') return ' (Abruf fehlgeschlagen)';
+  return '';
+}
+
+function renderRelatedLinkItem(href, title, meta) {
+  const label = text(title).trim() || text(href).trim() || 'Eintrag';
+  const metaHtml = meta ? `<span class="detail-related-meta">${escapeHtml(meta)}</span>` : '';
+  if (href) {
+    return `<li><a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}</a>${metaHtml}</li>`;
+  }
+  return `<li><span>${escapeHtml(label)}</span>${metaHtml}</li>`;
+}
+
+function renderRelatedSourceBlock(label, sourceKey, items, mapItem) {
+  const list = Array.isArray(items) ? items : [];
+  const status = relatedStatusLabel(sourceKey);
+  if (!list.length && !status) return '';
+  if (!list.length && status) {
+    return `<div class="detail-related-source"><h4>${escapeHtml(label)}${escapeHtml(status)}</h4></div>`;
+  }
+  const shown = list.slice(0, RELATED_PREVIEW_LIMIT);
+  const more = list.length - shown.length;
+  const lis = shown.map(mapItem).join('');
+  const moreHtml =
+    more > 0 ? `<p class="detail-related-more">+${more} weitere</p>` : '';
+  return `<div class="detail-related-source"><h4>${escapeHtml(label)} <span class="detail-related-count">${list.length}</span></h4><ul class="detail-related-list">${lis}</ul>${moreHtml}</div>`;
+}
+
+/**
+ * Compact YouTube / WKO / Medienpräsenz sections for person detail
+ * (below Profile / FWF). No "Verwandte Daten" heading.
+ * PubMed stays under PROFILE via "{n} Publikationen".
+ */
+function renderRelatedBlock(evoid) {
+  const key = text(evoid).trim();
+  const related = key ? state.relatedByEvoid.get(key) : null;
+  if (!related) return '';
+  const blocks = [
+    renderRelatedSourceBlock('YouTube', 'youtube', related.youtube, (item) =>
+      renderRelatedLinkItem(
+        item && (item.url || item.URL),
+        item && (item.title || item.Title),
+        item && item.views != null ? `${Number(item.views).toLocaleString('de-AT')} Views` : ''
+      )
+    ),
+    renderRelatedSourceBlock('WKO', 'wko', related.wko, (item) =>
+      renderRelatedLinkItem(
+        item && (item.url || item.URL),
+        item && (item.name || item.Name),
+        [item && (item.type || item.Type), item && (item.city || item.City)]
+          .map((v) => text(v).trim())
+          .filter(Boolean)
+          .join(' · ')
+      )
+    ),
+    renderRelatedSourceBlock('Medienpräsenz (Presse, TV)', 'tvpress', related.tvpress, (item) =>
+      renderRelatedLinkItem(
+        item && (item.url || item.URL),
+        item && (item.title || item.Title),
+        item && (item.description || item.Description)
+          ? text(item.description || item.Description).slice(0, 80)
+          : ''
+      )
+    ),
+  ].filter(Boolean);
+  if (!blocks.length) return '';
+  return `<div class="detail-related-block">${blocks.join('')}</div>`;
 }
 
 function pubmedItemsForEvoid(evoid) {
@@ -1795,6 +1868,9 @@ async function openDoctorDetail(doc) {
   }
   // FFF sits below Profile (and the photo/header above) as its own readable block with amounts.
   if (fffBlock) rows.push(fffBlock);
+  // YouTube / WKO / Medienpräsenz — PubMed uses the dedicated publications pane.
+  const relatedBlock = renderRelatedBlock(evoidKey);
+  if (relatedBlock) rows.push(relatedBlock);
 
   el.doctorDetailFields.innerHTML = rows.join('') || '<div><dt>–</dt><dd class="doctor-detail-empty">Keine Felder</dd></div>';
   state.openEvoid = evoidKey;
@@ -1830,10 +1906,18 @@ function renderTable() {
   const pageEvoids = pageRows.map((d) => doctorKey(d)).filter(Boolean);
   if (pageEvoids.length) {
     ensureRelatedForEvoids(pageEvoids).then(() => {
-      // Soft-update Publikationen link if that doctor is already open.
+      // Soft-update pubs/h-Index + YouTube/WKO/Medienpräsenz if that doctor is open.
       if (!state.openEvoid || !el.doctorDetailFields) return;
       if (!pageEvoids.includes(text(state.openEvoid))) return;
       syncPubsLinkInOpenDetail(state.openEvoid);
+      const block = renderRelatedBlock(state.openEvoid);
+      const existing = el.doctorDetailFields.querySelector('.detail-related-block');
+      if (!block) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (existing) existing.outerHTML = block;
+      else el.doctorDetailFields.insertAdjacentHTML('beforeend', block);
     });
   }
 
