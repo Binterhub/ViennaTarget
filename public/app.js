@@ -109,7 +109,8 @@ const DETAIL_FIELD_DEFS = [
   { keys: ['lastname', 'lastName', 'LastName'], label: 'Nachname', headerOnly: true },
   { keys: ['specialization', 'Specialization'], label: 'Hauptfach', sourceTip: 'ÖÄK' },
   { keys: ['additionalspecialization', 'additionalSpecialization', 'AdditionalSpecialization'], label: 'Zusatzfach', sourceTip: 'ÖÄK' },
-  { keys: ['city', 'City'], label: 'Ort', sourceTip: 'ÖÄK' },
+  // Ort is shown in the detail header subtitle — omit duplicate body row.
+  { keys: ['city', 'City'], label: 'Ort', headerOnly: true, sourceTip: 'ÖÄK' },
   { keys: ['workstation', 'Workstation', 'workStation', 'dienstort', 'Dienstort'], label: 'DIENSTORT' },
   { keys: ['postalcode', 'postalCode', 'plz', 'zip', 'zipcode', 'zipCode'], label: 'Postleitzahl' },
   // Land / Ländercode omitted from detail panel (Austria-wide context).
