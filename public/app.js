@@ -729,11 +729,11 @@ function renderPubsLink(evoid, count) {
   return `<button type="button" class="detail-pubs-link" data-open-pubs="${escapeHtml(text(evoid))}" aria-label="${escapeHtml(label)}">${escapeHtml(label)}</button>`;
 }
 
-/** Compact meta: "{n} Publikationen" with small "h-Index:" beside it. */
+/** Compact meta: "{n} Publikationen" with small "h-Index:" beside it (omit 0/null/empty). */
 function renderProfileMeta(evoid, pubmedCount, hIndex) {
   const pubs = renderPubsLink(evoid, pubmedCount);
   const hi =
-    hIndex != null && Number.isFinite(hIndex)
+    hIndex != null && Number.isFinite(hIndex) && hIndex > 0
       ? `<span class="detail-hindex-chip" title="Quelle: Scopus">h-Index: ${escapeHtml(String(hIndex))}</span>`
       : '';
   if (!pubs && !hi) return '';
