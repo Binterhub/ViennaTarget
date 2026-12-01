@@ -1169,7 +1169,7 @@ function hasTacrolimusZusatzfach(doc) {
 
 function hasTacrolimusHauptfach(doc) {
   const raw = normalize(doc.specialization);
-  return Boolean(raw) && raw.includes('viszeralchirurgie');
+  return Boolean(raw) && (raw.includes('viszeralchirurgie') || raw.includes('thoraxchirurgie'));
 }
 
 function matchesTacrolimusFocus(doc) {

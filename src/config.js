@@ -14,10 +14,11 @@ const FOCUS_ADDITIONAL_SPECIALIZATION =
 /** Tacrolimus corpus: Zusatzfach Hepatologie / Nephrologie. */
 const TACROLIMUS_ADDITIONAL_SPECIALIZATIONS = ['Hepatologie', 'Nephrologie'];
 
-/** Tacrolimus corpus: Hauptfach containing Viszeralchirurgie. */
+/** Tacrolimus corpus: Hauptfach Viszeralchirurgie / Thoraxchirurgie. */
 const TACROLIMUS_SPECIALIZATION_SEEDS = [
   'Viszeralchirurgie',
   'Allgemeinchirurgie und Viszeralchirurgie',
+  'Thoraxchirurgie',
 ];
 
 /** Dev-only fallback — never allowed when NODE_ENV=production. */

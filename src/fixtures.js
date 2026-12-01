@@ -119,6 +119,17 @@ function buildMockDoctors() {
       specialization: 'Kinder- und Jugendheilkunde',
       additionalspecialization: 'Neuropädiatrie',
     },
+    {
+      evoid: 2006,
+      country: 'Austria',
+      countrycode: 'AT',
+      title: 'OA Dr.',
+      firstname: 'Julia',
+      lastname: 'Binder',
+      city: 'Salzburg',
+      specialization: 'Thoraxchirurgie',
+      additionalspecialization: '',
+    },
   ];
 
   // Expand for pagination testing

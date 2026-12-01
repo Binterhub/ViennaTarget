@@ -133,7 +133,7 @@ class DataMatcherClient {
   /**
    * Product-focus search jobs:
    * - Poractant alfa → Zusatzfach Neonatologie und Pädiatrische Intensivmedizin
-   * - Tacrolimus → Zusatzfach Hepatologie / Nephrologie OR Hauptfach Viszeralchirurgie
+   * - Tacrolimus → Zusatzfach Hepatologie / Nephrologie OR Hauptfach Viszeralchirurgie / Thoraxchirurgie
    * Do NOT seed every Hauptfach — that pulls the full ~35k Austria corpus.
    * Country alone is rejected by upstream; pair country + specialization fields.
    */
@@ -403,7 +403,7 @@ function hasTacrolimusHauptfach(doc) {
   const raw = doc && doc.specialization != null ? String(doc.specialization) : '';
   if (!raw.trim()) return false;
   const norm = normalizeAdditivfachPart(raw);
-  return norm.includes('viszeralchirurgie');
+  return norm.includes('viszeralchirurgie') || norm.includes('thoraxchirurgie');
 }
 
 function matchesTacrolimusFocus(doc) {
