@@ -897,8 +897,9 @@ function renderFffBlock(projects) {
       const tip = [title, p.program, amount || '', p.grantDoi || p.grantId]
         .filter(Boolean)
         .join(' · ');
+      // Geometric open-in-new: square frame with top-right gap + diagonal arrow (FWF only).
       const externalIcon =
-        '<span class="detail-fff-icon-row" aria-hidden="true"><svg class="detail-fff-external" viewBox="0 0 16 16" width="15" height="15" focusable="false"><path fill="currentColor" d="M5.75 1.5a.9.9 0 0 1 0-1.8h8.55c.5 0 .9.4.9.9v8.55a.9.9 0 0 1-1.8 0V2.77L2.39 13.03a.9.9 0 1 1-1.27-1.27L11.53 1.5H5.75z"/><path fill="currentColor" d="M2.75 3.6A.9.9 0 0 0 1.85 4.5v8.2c0 .94.76 1.7 1.7 1.7h8.2a.9.9 0 0 0 0-1.8H3.65V4.5A.9.9 0 0 0 2.75 3.6z"/></svg></span>';
+        '<span class="detail-fff-icon-row" aria-hidden="true"><svg class="detail-fff-external" viewBox="0 0 24 24" width="16" height="16" fill="none" focusable="false"><path stroke="currentColor" stroke-width="2.25" stroke-linecap="square" stroke-linejoin="miter" d="M10 4.75H4.75v14.5h14.5V14"/><path stroke="currentColor" stroke-width="2.25" stroke-linecap="square" stroke-linejoin="miter" d="M13 4.75h6.25V11M19.25 4.75 11.5 12.5"/></svg></span>';
       const titleRow = title
         ? `<span class="detail-fff-title-row"><span class="detail-fff-brand">FWF</span><span class="detail-fff-sep"> · </span><span class="detail-fff-rest">${escapeHtml(title)}</span></span>`
         : `<span class="detail-fff-title-row"><span class="detail-fff-brand">FWF</span></span>`;

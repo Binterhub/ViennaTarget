@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+  <!-- Square frame with open top-right corner -->
+  <path
+    stroke="currentColor"
+    stroke-width="2.25"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+    d="M10 4.75H4.75v14.5h14.5V14"
+  />
+  <!-- Diagonal arrow out through the gap -->
+  <path
+    stroke="currentColor"
+    stroke-width="2.25"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
+    d="M13 4.75h6.25V11M19.25 4.75 11.5 12.5"
+  />
+</svg>

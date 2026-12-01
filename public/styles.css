@@ -1721,10 +1721,11 @@ td.empty {
 
 .detail-fff-external {
   flex-shrink: 0;
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 1.05rem;
+  height: 1.05rem;
   color: #232871;
-  opacity: 0.88;
+  opacity: 0.92;
+  display: block;
 }
 
 .detail-fff-brand {
