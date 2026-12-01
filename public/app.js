@@ -584,7 +584,7 @@ function renderRelatedSourceBlock(label, sourceKey, items, mapItem) {
     .map((item, index) => mapItem(item, { extra: index >= RELATED_PREVIEW_LIMIT }))
     .join('');
   const moreHtml = renderWeitereButton(more, 'detail-related-more');
-  return `<div class="detail-related-source"><h4>${escapeHtml(label)} <span class="detail-related-count">${list.length}</span></h4><ul class="detail-related-list">${lis}</ul>${moreHtml}</div>`;
+  return `<div class="detail-related-source"><h4>${escapeHtml(label)}</h4><ul class="detail-related-list">${lis}</ul>${moreHtml}</div>`;
 }
 
 /**
