@@ -2129,15 +2129,27 @@ async function openDoctorDetail(doc) {
   const fffProjects = await fetchFffProjects(doctorOrcid(doc));
   const fffBlock = renderFffBlock(fffProjects);
 
-  const titleParts = [
-    pickDoctorField(doc, ['title', 'Title']).value,
-    pickDoctorField(doc, ['firstname', 'firstName', 'FirstName']).value,
-    pickDoctorField(doc, ['lastname', 'lastName', 'LastName']).value,
-  ]
-    .map((v) => text(v).trim())
-    .filter(Boolean);
-  const title = titleParts.join(' ') || 'Person';
-  el.doctorDetailTitle.textContent = title;
+  const academicTitle = text(pickDoctorField(doc, ['title', 'Title']).value).trim();
+  const givenName = text(
+    pickDoctorField(doc, ['firstname', 'firstName', 'FirstName']).value
+  ).trim();
+  const familyName = text(
+    pickDoctorField(doc, ['lastname', 'lastName', 'LastName']).value
+  ).trim();
+  const personName = [givenName, familyName].filter(Boolean).join(' ');
+  // Structured fields: break after academic title so Vorname+Nachname stay on one line.
+  el.doctorDetailTitle.replaceChildren();
+  if (academicTitle && personName) {
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'doctor-detail-academic-title';
+    titleSpan.textContent = academicTitle;
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'doctor-detail-person-name';
+    nameSpan.textContent = personName;
+    el.doctorDetailTitle.append(titleSpan, nameSpan);
+  } else {
+    el.doctorDetailTitle.textContent = academicTitle || personName || 'Person';
+  }
   // Ort + Hauptfach/Zusatzfach sit beside the photo; body rows are omitted (headerOnly).
   const city = text(doc.city).trim();
   if (el.doctorDetailSub) {

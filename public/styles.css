@@ -1469,6 +1469,16 @@ td.empty {
   letter-spacing: -0.01em;
 }
 
+/* Academic title on its own line; Vorname + Nachname stay together below. */
+.doctor-detail-academic-title,
+.doctor-detail-person-name {
+  display: block;
+}
+
+.doctor-detail-person-name {
+  white-space: nowrap;
+}
+
 .detail-sv-badge {
   position: relative;
   display: inline-flex;
