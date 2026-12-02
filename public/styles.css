@@ -1387,11 +1387,14 @@ td.empty {
 }
 
 .doctor-detail-header {
+  position: relative;
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: start;
   gap: 0.85rem;
   margin-bottom: 0.95rem;
+  /* Room for the age circle at bottom-right without crowding heading text. */
+  padding: 0 2.5rem 0.2rem 0;
 }
 
 .doctor-detail-heading {
@@ -1546,23 +1549,12 @@ td.empty {
 }
 
 .doctor-detail-photo-wrap {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: 0.45rem;
   flex-shrink: 0;
-  width: auto;
-  min-height: 2.25rem;
-  overflow: visible;
+  width: 9rem;
 }
 
 .doctor-detail-photo-wrap[hidden] {
   display: none !important;
-}
-
-.doctor-detail-photo-wrap.is-age-only {
-  align-items: center;
-  min-width: 2.4rem;
 }
 
 .doctor-detail-photo {
@@ -1577,15 +1569,16 @@ td.empty {
   text-decoration: none;
 }
 
-/* Age circle — beside the photo (not overlaid); soft sage fill. */
+/* Age circle — bottom-right of the person detail header; soft sage fill. */
 .doctor-detail-age {
-  position: static;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
   display: grid;
   place-items: center;
-  flex-shrink: 0;
   width: 2.25rem;
   height: 2.25rem;
-  margin-bottom: 0.15rem;
   border-radius: 999px;
   border: 1px solid #b7cdc8;
   background: linear-gradient(165deg, #e4efec 0%, #c5d9d4 100%);
@@ -1602,10 +1595,6 @@ td.empty {
 
 .doctor-detail-age[hidden] {
   display: none !important;
-}
-
-.doctor-detail-photo-wrap.is-age-only .doctor-detail-age {
-  margin-bottom: 0;
 }
 
 .doctor-detail-photo.has-source-tip {
@@ -1642,8 +1631,7 @@ td.empty {
   }
 
   .doctor-detail-photo-wrap {
-    width: auto;
-    max-width: 100%;
+    width: min(9rem, 42vw);
   }
 
   .doctor-detail-photo {

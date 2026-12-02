@@ -1946,13 +1946,11 @@ function ageFromBirthYear(doc) {
   return age;
 }
 
-function syncDetailPhotoWrap(photoVisible, ageVisible) {
+function syncDetailPhotoWrap(photoVisible) {
   if (!el.doctorDetailPhotoWrap) return;
-  const show = Boolean(photoVisible || ageVisible);
-  el.doctorDetailPhotoWrap.hidden = !show;
-  if (show) el.doctorDetailPhotoWrap.removeAttribute('hidden');
+  el.doctorDetailPhotoWrap.hidden = !photoVisible;
+  if (photoVisible) el.doctorDetailPhotoWrap.removeAttribute('hidden');
   else el.doctorDetailPhotoWrap.setAttribute('hidden', '');
-  el.doctorDetailPhotoWrap.classList.toggle('is-age-only', Boolean(ageVisible) && !photoVisible);
 }
 
 function pickDoctorField(doc, keys) {
@@ -2203,7 +2201,7 @@ async function openDoctorDetail(doc) {
         el.doctorDetailPhoto.removeAttribute('title');
         el.doctorDetailPhoto.removeAttribute('data-tip');
         el.doctorDetailPhoto.innerHTML = '';
-        syncDetailPhotoWrap(false, ageYears != null);
+        syncDetailPhotoWrap(false);
       };
       img.addEventListener('error', hideBrokenPhoto, { once: true });
       if (img.complete && img.naturalWidth === 0) hideBrokenPhoto();
@@ -2233,7 +2231,7 @@ async function openDoctorDetail(doc) {
     }
   }
 
-  syncDetailPhotoWrap(photoVisible, ageYears != null);
+  syncDetailPhotoWrap(photoVisible);
 
   const usedKeys = new Set(DETAIL_OMITTED_KEY_SET);
   const rows = [];
