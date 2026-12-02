@@ -2137,7 +2137,7 @@ async function openDoctorDetail(doc) {
     pickDoctorField(doc, ['lastname', 'lastName', 'LastName']).value
   ).trim();
   const personName = [givenName, familyName].filter(Boolean).join(' ');
-  // Structured fields: break after academic title so Vorname+Nachname stay on one line.
+  // Prefer one line; if the header wraps, break after title so Vorname+Nachname stay together.
   el.doctorDetailTitle.replaceChildren();
   if (academicTitle && personName) {
     const titleSpan = document.createElement('span');
@@ -2146,7 +2146,7 @@ async function openDoctorDetail(doc) {
     const nameSpan = document.createElement('span');
     nameSpan.className = 'doctor-detail-person-name';
     nameSpan.textContent = personName;
-    el.doctorDetailTitle.append(titleSpan, nameSpan);
+    el.doctorDetailTitle.append(titleSpan, document.createTextNode(' '), nameSpan);
   } else {
     el.doctorDetailTitle.textContent = academicTitle || personName || 'Person';
   }
