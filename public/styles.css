@@ -1546,9 +1546,12 @@ td.empty {
 }
 
 .doctor-detail-photo-wrap {
-  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 0.45rem;
   flex-shrink: 0;
-  width: 9rem;
+  width: auto;
   min-height: 2.25rem;
   overflow: visible;
 }
@@ -1558,7 +1561,7 @@ td.empty {
 }
 
 .doctor-detail-photo-wrap.is-age-only {
-  width: auto;
+  align-items: center;
   min-width: 2.4rem;
 }
 
@@ -1574,26 +1577,25 @@ td.empty {
   text-decoration: none;
 }
 
-/* Age circle — inset on the photo so panel overflow cannot clip it. */
+/* Age circle — beside the photo (not overlaid); soft sage fill. */
 .doctor-detail-age {
-  position: absolute;
-  right: 0.4rem;
-  bottom: 0.4rem;
-  z-index: 6;
+  position: static;
   display: grid;
   place-items: center;
-  width: 2.35rem;
-  height: 2.35rem;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-bottom: 0.15rem;
   border-radius: 999px;
-  border: 2px solid #ffffff;
-  background: linear-gradient(160deg, #1a7a76 0%, var(--accent-deep) 100%);
-  color: #f5fffe;
+  border: 1px solid #b7cdc8;
+  background: linear-gradient(165deg, #e4efec 0%, #c5d9d4 100%);
+  color: #2f5551;
   font-family: var(--font);
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: 0.74rem;
+  font-weight: 650;
   letter-spacing: 0.01em;
   line-height: 1;
-  box-shadow: 0 2px 10px rgba(6, 61, 60, 0.35);
+  box-shadow: 0 1px 3px rgba(21, 36, 40, 0.08);
   pointer-events: none;
   user-select: none;
 }
@@ -1602,12 +1604,8 @@ td.empty {
   display: none !important;
 }
 
-/* Age alone (no photo): sit as a quiet badge in the header photo column. */
 .doctor-detail-photo-wrap.is-age-only .doctor-detail-age {
-  position: static;
-  right: auto;
-  bottom: auto;
-  box-shadow: 0 1px 4px rgba(6, 61, 60, 0.18);
+  margin-bottom: 0;
 }
 
 .doctor-detail-photo.has-source-tip {
@@ -1644,11 +1642,8 @@ td.empty {
   }
 
   .doctor-detail-photo-wrap {
-    width: min(9rem, 42vw);
-  }
-
-  .doctor-detail-photo-wrap.is-age-only {
     width: auto;
+    max-width: 100%;
   }
 
   .doctor-detail-photo {
