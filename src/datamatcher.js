@@ -461,6 +461,9 @@ function normalizeDoctorRow(row) {
     specialization: pass(row.specialization),
     additionalspecialization: pass(row.additionalspecialization),
     country: pass(row.country),
+    // Court-sworn expert flag + JustizOnline address code (W######).
+    expertwitness: pass(row.expertwitness),
+    expertwitnessid: pass(row.expertwitnessid),
   };
   // When includeRelatedData is on, keep arrays; otherwise omit so extras UI stays clean.
   if (

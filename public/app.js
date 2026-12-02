@@ -167,6 +167,12 @@ const DETAIL_FIELD_DEFS = [
     // Shown as logo badge in the detail header when Yes.
     headerOnly: true,
   },
+  // W-ID drives the SV badge deep-link; not shown as its own detail row.
+  {
+    keys: ['expertwitnessid', 'expertWitnessId', 'ExpertWitnessId', 'expertWitnessID'],
+    label: 'SV-ID',
+    headerOnly: true,
+  },
 ];
 
 /** API keys dropped from person details (never shown as rows or extras). */
@@ -181,6 +187,11 @@ const DETAIL_OMITTED_KEYS = [
   'youtube',
   'wko',
   'tvpress',
+  // Consumed by SV badge URL — hide raw ID row.
+  'expertwitnessid',
+  'expertWitnessId',
+  'ExpertWitnessId',
+  'expertWitnessID',
 ];
 const DETAIL_OMITTED_KEY_SET = new Set(
   DETAIL_OMITTED_KEYS.map((k) => k.toLocaleLowerCase('en-US'))
@@ -956,14 +967,41 @@ function renderSocialIconLink({ href, label, icon, display, showAwards }) {
 }
 
 const SV_TOOLTIP = 'Quelle: BMJ';
-/** Official JustizOnline Sachverständigenliste (BMJ). */
+/** Official JustizOnline Sachverständigen-Suche (fallback when no W-ID). */
 const SV_LIST_URL = 'https://justizonline.gv.at/jop/web/sachverstaendigensuche';
+/**
+ * JustizOnline / BMJ expert profile deep-link.
+ * Pattern: https://justizonline.gv.at/jop/web/exl/{expertwitnessid}
+ * e.g. expertwitnessid W205072 → …/exl/W205072
+ */
+const SV_PROFILE_URL_PREFIX = 'https://justizonline.gv.at/jop/web/exl/';
 
-/** Clickable circular SV mark → right-hand preview pane (like other profile icons). */
-function renderSvProfileBadge() {
+/** Extract JustizOnline address code (W + digits) from DataMatcher `expertwitnessid`. */
+function expertWitnessIdFromDoc(doc) {
+  const raw = fieldNonEmpty(doc, [
+    'expertwitnessid',
+    'expertWitnessId',
+    'ExpertWitnessId',
+    'expertWitnessID',
+  ]);
+  if (!raw) return '';
+  const m = String(raw).trim().match(/\bW\d+\b/i);
+  return m ? m[0].toUpperCase() : '';
+}
+
+function expertWitnessProfileUrl(doc) {
+  const id = expertWitnessIdFromDoc(doc);
+  return id ? `${SV_PROFILE_URL_PREFIX}${id}` : SV_LIST_URL;
+}
+
+/** Clickable circular SV mark → JustizOnline expert profile (target=_blank). */
+function renderSvProfileBadge(doc) {
   const tip = escapeHtml(SV_TOOLTIP);
   const label = 'Sachverständiger';
-  return `<a class="detail-sv-badge has-source-tip" href="${escapeHtml(SV_LIST_URL)}" data-social-preview data-social-icon="sv" data-social-label="${label}" target="_blank" rel="noopener noreferrer" title="${tip}" data-tip="${tip}" aria-label="${label}"><img class="detail-sv-badge-img" src="/assets/sv-logo.png" alt="SV" width="128" height="128" /><span class="detail-social-sr">SV</span></a>`;
+  const href = expertWitnessProfileUrl(doc);
+  const id = expertWitnessIdFromDoc(doc);
+  const aria = id ? `${label} ${id}` : label;
+  return `<a class="detail-sv-badge has-source-tip" href="${escapeHtml(href)}" data-social-preview data-social-icon="sv" data-social-label="${label}" target="_blank" rel="noopener noreferrer" title="${tip}" data-tip="${tip}" aria-label="${escapeHtml(aria)}"><img class="detail-sv-badge-img" src="/assets/sv-logo.png" alt="SV" width="128" height="128" /><span class="detail-social-sr">SV</span></a>`;
 }
 
 function truncateUrlLabel(value, max = 30) {
@@ -1847,6 +1885,8 @@ function exportFilteredXlsx() {
       Ort: text(d.city),
       DIENSTORT: text(d.workstation),
       Land: text(d.country),
+      SV: text(d.expertwitness),
+      'SV-ID': text(d.expertwitnessid),
     };
     if (state.fields.postalCode) {
       row.Postleitzahl = text(getPostal(d));
@@ -2204,7 +2244,7 @@ async function openDoctorDetail(doc) {
           showAwards: s.icon === 'openalex' && openAlexHasAwards,
         })
       ),
-      ...(isSv ? [renderSvProfileBadge()] : []),
+      ...(isSv ? [renderSvProfileBadge(doc)] : []),
     ].join('');
     const iconsHtml = icons
       ? `<div class="detail-social-icons">${icons}</div>`
