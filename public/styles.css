@@ -1594,7 +1594,9 @@ td.empty {
   letter-spacing: 0.01em;
   line-height: 1;
   box-shadow: 0 1px 3px rgba(21, 36, 40, 0.08);
-  pointer-events: none;
+  /* Native title tooltip needs hover hit-testing. */
+  pointer-events: auto;
+  cursor: help;
   user-select: none;
 }
 

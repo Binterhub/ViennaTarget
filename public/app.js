@@ -2185,6 +2185,7 @@ async function openDoctorDetail(doc) {
 
   const photo = pickDoctorField(doc, ['externalphoto', 'externalPhoto', 'ExternalPhoto', 'photo', 'image']);
   const photoUrl = hrefForField('link', photo.value);
+  const birthYear = birthYearFromDoc(doc);
   const ageYears = ageFromBirthYear(doc);
   let photoVisible = false;
 
@@ -2229,12 +2230,12 @@ async function openDoctorDetail(doc) {
   }
 
   if (el.doctorDetailAge) {
-    if (ageYears != null) {
+    if (ageYears != null && birthYear != null) {
       el.doctorDetailAge.hidden = false;
       el.doctorDetailAge.removeAttribute('hidden');
       el.doctorDetailAge.textContent = String(ageYears);
       el.doctorDetailAge.setAttribute('aria-label', `Alter ${ageYears} Jahre`);
-      el.doctorDetailAge.title = `Alter ${ageYears}`;
+      el.doctorDetailAge.title = `Geburtsjahr: ${birthYear}`;
     } else {
       el.doctorDetailAge.hidden = true;
       el.doctorDetailAge.setAttribute('hidden', '');
