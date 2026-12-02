@@ -11,14 +11,65 @@ function positiveInt(value, fallback) {
 const FOCUS_ADDITIONAL_SPECIALIZATION =
   'Neonatologie und Pädiatrische Intensivmedizin';
 
-/** Tacrolimus corpus: Zusatzfach Hepatologie / Nephrologie. */
-const TACROLIMUS_ADDITIONAL_SPECIALIZATIONS = ['Hepatologie', 'Nephrologie'];
+/**
+ * Tacrolimus corpus: Zusatzfach Hepatologie AND Nephrologie (OR).
+ * Upstream stores Hepatologie as „Gastroenterologie und Hepatologie“ —
+ * bare „Hepatologie“ returns 0; keep both for matching + pull.
+ */
+const TACROLIMUS_ADDITIONAL_SPECIALIZATIONS = [
+  'Hepatologie',
+  'Gastroenterologie und Hepatologie',
+  'Nephrologie',
+];
 
-/** Tacrolimus corpus: Hauptfach Viszeralchirurgie / Thoraxchirurgie. */
+/**
+ * Tacrolimus corpus: Hauptfach containing Viszeralchirurgie / Thoraxchirurgie.
+ * Official ÖÄK string is „Allgemeinchirurgie und Viszeralchirurgie“
+ * (bare „Viszeralchirurgie“ returns 0 upstream).
+ * Country+specialization alone 400s for these — pair with city seeds in datamatcher.
+ */
 const TACROLIMUS_SPECIALIZATION_SEEDS = [
-  'Viszeralchirurgie',
   'Allgemeinchirurgie und Viszeralchirurgie',
   'Thoraxchirurgie',
+];
+
+/** Austrian cities used to unlock Tacrolimus Hauptfach pulls upstream. */
+const TACROLIMUS_CITY_SEEDS = [
+  'Wien',
+  'Graz',
+  'Linz',
+  'Salzburg',
+  'Innsbruck',
+  'Klagenfurt',
+  'Villach',
+  'Wels',
+  'St. Pölten',
+  'Dornbirn',
+  'Wiener Neustadt',
+  'Steyr',
+  'Feldkirch',
+  'Bregenz',
+  'Leonding',
+  'Klosterneuburg',
+  'Baden',
+  'Wolfsberg',
+  'Leoben',
+  'Krems',
+  'Traun',
+  'Amstetten',
+  'Kapfenberg',
+  'Hallein',
+  'Kufstein',
+  'Traiskirchen',
+  'Schwechat',
+  'Modling',
+  'Mödling',
+  'Lustenau',
+  'Ansfelden',
+  'Telfs',
+  'Braunau',
+  'Stockerau',
+  'Tulln',
 ];
 
 /** Dev-only fallback — never allowed when NODE_ENV=production. */
@@ -35,6 +86,7 @@ const config = {
   focusAdditionalSpecialization: FOCUS_ADDITIONAL_SPECIALIZATION,
   tacrolimusAdditionalSpecializations: TACROLIMUS_ADDITIONAL_SPECIALIZATIONS,
   tacrolimusSpecializationSeeds: TACROLIMUS_SPECIALIZATION_SEEDS,
+  tacrolimusCitySeeds: TACROLIMUS_CITY_SEEDS,
   country: process.env.SEARCH_COUNTRY || 'Austria',
   /** Simple shared password gate (never expose to the browser). */
   appPassword: process.env.APP_PASSWORD || '',
@@ -71,6 +123,7 @@ module.exports = {
   FOCUS_ADDITIONAL_SPECIALIZATION,
   TACROLIMUS_ADDITIONAL_SPECIALIZATIONS,
   TACROLIMUS_SPECIALIZATION_SEEDS,
+  TACROLIMUS_CITY_SEEDS,
   DEFAULT_SESSION_SECRET,
   assertProductionSecrets,
 };
