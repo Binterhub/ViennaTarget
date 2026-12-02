@@ -1950,6 +1950,8 @@ function syncDetailPhotoWrap(photoVisible, ageVisible) {
   if (!el.doctorDetailPhotoWrap) return;
   const show = Boolean(photoVisible || ageVisible);
   el.doctorDetailPhotoWrap.hidden = !show;
+  if (show) el.doctorDetailPhotoWrap.removeAttribute('hidden');
+  else el.doctorDetailPhotoWrap.setAttribute('hidden', '');
   el.doctorDetailPhotoWrap.classList.toggle('is-age-only', Boolean(ageVisible) && !photoVisible);
 }
 
@@ -2218,11 +2220,13 @@ async function openDoctorDetail(doc) {
   if (el.doctorDetailAge) {
     if (ageYears != null) {
       el.doctorDetailAge.hidden = false;
+      el.doctorDetailAge.removeAttribute('hidden');
       el.doctorDetailAge.textContent = String(ageYears);
       el.doctorDetailAge.setAttribute('aria-label', `Alter ${ageYears} Jahre`);
       el.doctorDetailAge.title = `Alter ${ageYears}`;
     } else {
       el.doctorDetailAge.hidden = true;
+      el.doctorDetailAge.setAttribute('hidden', '');
       el.doctorDetailAge.textContent = '';
       el.doctorDetailAge.removeAttribute('aria-label');
       el.doctorDetailAge.removeAttribute('title');

@@ -308,14 +308,17 @@ app.get(['/glossar', '/glossar.html'], requireAuth, (_req, res) => {
 
 // Protect app shell + authenticated static assets
 app.get('/', requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
 app.get('/styles.css', requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.sendFile(path.join(publicDir, 'styles.css'));
 });
 
 app.get('/app.js', requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.sendFile(path.join(publicDir, 'app.js'));
 });
 
