@@ -135,6 +135,7 @@ class DataMatcherClient {
    * - Poractant alfa → Zusatzfach Neonatologie und Pädiatrische Intensivmedizin
    * - Tacrolimus → Zusatzfach „Gastroenterologie und Hepatologie“ OR Nephrologie
    *   OR Hauptfach Allgemeinchirurgie und Viszeralchirurgie (~2000 HCPs)
+   *   plus explicit evoid seeds (e.g. newly inserted HCPs), still specialty-filtered
    * Do NOT seed every Hauptfach — that pulls the full ~35k Austria corpus.
    * Country alone is rejected by upstream; pair country + specialization fields.
    * AllgVisz 400s without a city — seed with Austrian cities.
@@ -183,6 +184,20 @@ class DataMatcherClient {
           payload: [{ country, specialization: haupt }],
         });
       }
+    }
+
+    // Explicit EvoIDs (string; upstream rejects numeric evoid filters).
+    const evoids = [...new Set(
+      (config.tacrolimusEvoidSeeds || [])
+        .map((id) => String(id == null ? '' : id).trim())
+        .filter((id) => /^\d+$/.test(id))
+    )];
+    for (let i = 0; i < evoids.length; i += RELATED_EVOID_CHUNK) {
+      const chunk = evoids.slice(i, i + RELATED_EVOID_CHUNK);
+      jobs.push({
+        label: `tacrolimus-evoid:${chunk[0]}${chunk.length > 1 ? `+${chunk.length - 1}` : ''}`,
+        payload: [{ country, evoid: chunk.join(',') }],
+      });
     }
 
     return jobs;

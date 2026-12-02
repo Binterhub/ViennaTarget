@@ -29,6 +29,13 @@ const TACROLIMUS_SPECIALIZATION_SEEDS = [
   'Allgemeinchirurgie und Viszeralchirurgie',
 ];
 
+/**
+ * Explicit Tacrolimus EvoIDs always pulled by ID (then specialty-matched).
+ * Used for newly inserted HCPs that specialty/city seeds may miss until indexed.
+ * Gerald Brandacher (Innsbruck VTT) — evoid 2549336.
+ */
+const TACROLIMUS_EVOID_SEEDS = ['2549336'];
+
 /** Austrian cities used to unlock Tacrolimus Hauptfach pulls upstream. */
 const TACROLIMUS_CITY_SEEDS = [
   'Wien',
@@ -82,6 +89,7 @@ const config = {
   focusAdditionalSpecialization: FOCUS_ADDITIONAL_SPECIALIZATION,
   tacrolimusAdditionalSpecializations: TACROLIMUS_ADDITIONAL_SPECIALIZATIONS,
   tacrolimusSpecializationSeeds: TACROLIMUS_SPECIALIZATION_SEEDS,
+  tacrolimusEvoidSeeds: TACROLIMUS_EVOID_SEEDS,
   tacrolimusCitySeeds: TACROLIMUS_CITY_SEEDS,
   country: process.env.SEARCH_COUNTRY || 'Austria',
   /** Simple shared password gate (never expose to the browser). */
@@ -119,6 +127,7 @@ module.exports = {
   FOCUS_ADDITIONAL_SPECIALIZATION,
   TACROLIMUS_ADDITIONAL_SPECIALIZATIONS,
   TACROLIMUS_SPECIALIZATION_SEEDS,
+  TACROLIMUS_EVOID_SEEDS,
   TACROLIMUS_CITY_SEEDS,
   DEFAULT_SESSION_SECRET,
   assertProductionSecrets,
