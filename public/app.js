@@ -2231,16 +2231,22 @@ async function openDoctorDetail(doc) {
 
   if (el.doctorDetailAge) {
     if (ageYears != null && birthYear != null) {
+      const yearTip = `Geburtsjahr: ${birthYear}`;
       el.doctorDetailAge.hidden = false;
       el.doctorDetailAge.removeAttribute('hidden');
       el.doctorDetailAge.textContent = String(ageYears);
-      el.doctorDetailAge.setAttribute('aria-label', `Alter ${ageYears} Jahre`);
-      el.doctorDetailAge.title = `Geburtsjahr: ${birthYear}`;
+      el.doctorDetailAge.setAttribute('aria-label', `Alter ${ageYears} Jahre, ${yearTip}`);
+      // App CSS tip (data-tip) — no native title, no help-cursor "?".
+      el.doctorDetailAge.classList.add('has-source-tip');
+      el.doctorDetailAge.setAttribute('data-tip', yearTip);
+      el.doctorDetailAge.removeAttribute('title');
     } else {
       el.doctorDetailAge.hidden = true;
       el.doctorDetailAge.setAttribute('hidden', '');
       el.doctorDetailAge.textContent = '';
+      el.doctorDetailAge.classList.remove('has-source-tip');
       el.doctorDetailAge.removeAttribute('aria-label');
+      el.doctorDetailAge.removeAttribute('data-tip');
       el.doctorDetailAge.removeAttribute('title');
     }
   }
