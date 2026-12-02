@@ -27,8 +27,8 @@ const FOCUS_ZUSATZFACH_ALIASES = [
   'Neonatologie und pädiatrische Intensivmedizin',
 ];
 
-/** Tacrolimus Zusatzfach OR-match (covers „Gastroenterologie und Hepatologie“ via includes). */
-const TACROLIMUS_ZUSATZFACH = ['Hepatologie', 'Nephrologie'];
+/** Tacrolimus Zusatzfach OR-match — exact ÖÄK names. */
+const TACROLIMUS_ZUSATZFACH = ['Gastroenterologie und Hepatologie', 'Nephrologie'];
 
 const state = {
   doctors: [],

@@ -133,8 +133,8 @@ class DataMatcherClient {
   /**
    * Product-focus search jobs:
    * - Poractant alfa → Zusatzfach Neonatologie und Pädiatrische Intensivmedizin
-   * - Tacrolimus → Zusatzfach Hepatologie (incl. Gastroenterologie und Hepatologie)
-   *   OR Nephrologie OR Hauptfach Allgemeinchirurgie und Viszeralchirurgie / Thoraxchirurgie
+   * - Tacrolimus → Zusatzfach „Gastroenterologie und Hepatologie“ OR Nephrologie
+   *   OR Hauptfach Allgemeinchirurgie und Viszeralchirurgie / Thoraxchirurgie
    * Do NOT seed every Hauptfach — that pulls the full ~35k Austria corpus.
    * Country alone is rejected by upstream; pair country + specialization fields.
    * Some Hauptfach values 400 without a city — seed those with Austrian cities.

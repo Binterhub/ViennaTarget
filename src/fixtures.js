@@ -84,7 +84,7 @@ function buildMockDoctors() {
       lastname: 'Leitner',
       city: 'Wien',
       specialization: 'Innere Medizin',
-      additionalspecialization: 'Hepatologie',
+      additionalspecialization: 'Gastroenterologie und Hepatologie',
     },
     {
       evoid: 2003,

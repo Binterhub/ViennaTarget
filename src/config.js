@@ -12,12 +12,10 @@ const FOCUS_ADDITIONAL_SPECIALIZATION =
   'Neonatologie und Pädiatrische Intensivmedizin';
 
 /**
- * Tacrolimus corpus: Zusatzfach Hepatologie AND Nephrologie (OR).
- * Upstream stores Hepatologie as „Gastroenterologie und Hepatologie“ —
- * bare „Hepatologie“ returns 0; keep both for matching + pull.
+ * Tacrolimus corpus: Zusatzfach „Gastroenterologie und Hepatologie“ OR Nephrologie.
+ * Use the exact ÖÄK Zusatzfach string (bare „Hepatologie“ returns 0 upstream).
  */
 const TACROLIMUS_ADDITIONAL_SPECIALIZATIONS = [
-  'Hepatologie',
   'Gastroenterologie und Hepatologie',
   'Nephrologie',
 ];
