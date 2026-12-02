@@ -2137,6 +2137,7 @@ async function openDoctorDetail(doc) {
     pickDoctorField(doc, ['lastname', 'lastName', 'LastName']).value
   ).trim();
   const personName = [givenName, familyName].filter(Boolean).join(' ');
+  const displayName = [academicTitle, personName].filter(Boolean).join(' ') || 'Person';
   // Prefer one line; if the header wraps, break after title so Vorname+Nachname stay together.
   el.doctorDetailTitle.replaceChildren();
   if (academicTitle && personName) {
@@ -2148,7 +2149,7 @@ async function openDoctorDetail(doc) {
     nameSpan.textContent = personName;
     el.doctorDetailTitle.append(titleSpan, document.createTextNode(' '), nameSpan);
   } else {
-    el.doctorDetailTitle.textContent = academicTitle || personName || 'Person';
+    el.doctorDetailTitle.textContent = displayName;
   }
   // Ort + Hauptfach/Zusatzfach sit beside the photo; body rows are omitted (headerOnly).
   const city = text(doc.city).trim();
@@ -2191,7 +2192,7 @@ async function openDoctorDetail(doc) {
     el.doctorDetailPhoto.hidden = false;
     photoVisible = true;
     el.doctorDetailPhoto.href = photoUrl;
-    el.doctorDetailPhoto.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="Foto von ${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" />`;
+    el.doctorDetailPhoto.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="Foto von ${escapeHtml(displayName)}" loading="lazy" referrerpolicy="no-referrer" />`;
     const photoHost = hostFromHref(photoUrl);
     if (photoHost) {
       const tip = sourceTipText(photoHost);
