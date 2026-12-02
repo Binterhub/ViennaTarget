@@ -464,6 +464,8 @@ function normalizeDoctorRow(row) {
     // Court-sworn expert flag + JustizOnline address code (W######).
     expertwitness: pass(row.expertwitness),
     expertwitnessid: pass(row.expertwitnessid),
+    // Birth year (number or ''); UI derives current age — never invent DOB.
+    birthyear: row.birthyear == null || row.birthyear === '' ? '' : row.birthyear,
   };
   // When includeRelatedData is on, keep arrays; otherwise omit so extras UI stays clean.
   if (

@@ -100,7 +100,9 @@ const el = {
   doctorDetailTitle: document.getElementById('doctor-detail-title'),
   doctorDetailSub: document.getElementById('doctor-detail-sub'),
   doctorDetailSpecialties: document.getElementById('doctor-detail-specialties'),
+  doctorDetailPhotoWrap: document.getElementById('doctor-detail-photo-wrap'),
   doctorDetailPhoto: document.getElementById('doctor-detail-photo'),
+  doctorDetailAge: document.getElementById('doctor-detail-age'),
   doctorDetailFields: document.getElementById('doctor-detail-fields'),
   doctorDetailClose: document.getElementById('doctor-detail-close'),
   socialPreview: document.getElementById('social-preview'),
@@ -173,6 +175,12 @@ const DETAIL_FIELD_DEFS = [
     label: 'SV-ID',
     headerOnly: true,
   },
+  // Birth year → age circle beside photo (never shown as raw year in the body).
+  {
+    keys: ['birthyear', 'birthYear', 'BirthYear'],
+    label: 'Geburtsjahr',
+    headerOnly: true,
+  },
 ];
 
 /** API keys dropped from person details (never shown as rows or extras). */
@@ -192,6 +200,9 @@ const DETAIL_OMITTED_KEYS = [
   'expertWitnessId',
   'ExpertWitnessId',
   'expertWitnessID',
+  'birthyear',
+  'birthYear',
+  'BirthYear',
 ];
 const DETAIL_OMITTED_KEY_SET = new Set(
   DETAIL_OMITTED_KEYS.map((k) => k.toLocaleLowerCase('en-US'))
@@ -1887,6 +1898,10 @@ function exportFilteredXlsx() {
       Land: text(d.country),
       SV: text(d.expertwitness),
       'SV-ID': text(d.expertwitnessid),
+      Alter: (() => {
+        const age = ageFromBirthYear(d);
+        return age == null ? '' : age;
+      })(),
     };
     if (state.fields.postalCode) {
       row.Postleitzahl = text(getPostal(d));
@@ -1907,6 +1922,35 @@ function exportFilteredXlsx() {
 
 function doctorKey(doc) {
   return text(doc && doc.evoid);
+}
+
+/** Parse DataMatcher `birthyear` (number or numeric string). */
+function birthYearFromDoc(doc) {
+  const raw = fieldNonEmpty(doc, ['birthyear', 'birthYear', 'BirthYear']);
+  if (!raw) return null;
+  const year = Number.parseInt(String(raw).trim(), 10);
+  const current = new Date().getFullYear();
+  if (!Number.isFinite(year) || year < 1900 || year > current) return null;
+  return year;
+}
+
+/**
+ * Current age from birth year only (no month/day in API).
+ * Uses calendar-year difference — displayed as age, never as the year.
+ */
+function ageFromBirthYear(doc) {
+  const year = birthYearFromDoc(doc);
+  if (year == null) return null;
+  const age = new Date().getFullYear() - year;
+  if (age < 0 || age > 120) return null;
+  return age;
+}
+
+function syncDetailPhotoWrap(photoVisible, ageVisible) {
+  if (!el.doctorDetailPhotoWrap) return;
+  const show = Boolean(photoVisible || ageVisible);
+  el.doctorDetailPhotoWrap.hidden = !show;
+  el.doctorDetailPhotoWrap.classList.toggle('is-age-only', Boolean(ageVisible) && !photoVisible);
 }
 
 function pickDoctorField(doc, keys) {
@@ -2128,8 +2172,12 @@ async function openDoctorDetail(doc) {
 
   const photo = pickDoctorField(doc, ['externalphoto', 'externalPhoto', 'ExternalPhoto', 'photo', 'image']);
   const photoUrl = hrefForField('link', photo.value);
+  const ageYears = ageFromBirthYear(doc);
+  let photoVisible = false;
+
   if (photoUrl && el.doctorDetailPhoto) {
     el.doctorDetailPhoto.hidden = false;
+    photoVisible = true;
     el.doctorDetailPhoto.href = photoUrl;
     el.doctorDetailPhoto.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="Foto von ${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" />`;
     const photoHost = hostFromHref(photoUrl);
@@ -2143,7 +2191,7 @@ async function openDoctorDetail(doc) {
       el.doctorDetailPhoto.removeAttribute('title');
       el.doctorDetailPhoto.removeAttribute('data-tip');
     }
-    // Broken / 404 photos: hide container entirely (no alt-text stub / no tip).
+    // Broken / 404 photos: hide photo; keep age badge if present.
     const img = el.doctorDetailPhoto.querySelector('img');
     if (img) {
       const hideBrokenPhoto = () => {
@@ -2153,6 +2201,7 @@ async function openDoctorDetail(doc) {
         el.doctorDetailPhoto.removeAttribute('title');
         el.doctorDetailPhoto.removeAttribute('data-tip');
         el.doctorDetailPhoto.innerHTML = '';
+        syncDetailPhotoWrap(false, ageYears != null);
       };
       img.addEventListener('error', hideBrokenPhoto, { once: true });
       if (img.complete && img.naturalWidth === 0) hideBrokenPhoto();
@@ -2165,6 +2214,22 @@ async function openDoctorDetail(doc) {
     el.doctorDetailPhoto.removeAttribute('data-tip');
     el.doctorDetailPhoto.innerHTML = '';
   }
+
+  if (el.doctorDetailAge) {
+    if (ageYears != null) {
+      el.doctorDetailAge.hidden = false;
+      el.doctorDetailAge.textContent = String(ageYears);
+      el.doctorDetailAge.setAttribute('aria-label', `Alter ${ageYears} Jahre`);
+      el.doctorDetailAge.title = `Alter ${ageYears}`;
+    } else {
+      el.doctorDetailAge.hidden = true;
+      el.doctorDetailAge.textContent = '';
+      el.doctorDetailAge.removeAttribute('aria-label');
+      el.doctorDetailAge.removeAttribute('title');
+    }
+  }
+
+  syncDetailPhotoWrap(photoVisible, ageYears != null);
 
   const usedKeys = new Set(DETAIL_OMITTED_KEY_SET);
   const rows = [];

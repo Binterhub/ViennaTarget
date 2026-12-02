@@ -1545,6 +1545,22 @@ td.empty {
   cursor: help;
 }
 
+.doctor-detail-photo-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 9rem;
+  min-height: 2.25rem;
+}
+
+.doctor-detail-photo-wrap[hidden] {
+  display: none !important;
+}
+
+.doctor-detail-photo-wrap.is-age-only {
+  width: auto;
+  min-width: 2.25rem;
+}
+
 .doctor-detail-photo {
   display: block;
   width: 9rem;
@@ -1555,6 +1571,42 @@ td.empty {
   border: 1px solid var(--border);
   background: #f3f7f6;
   text-decoration: none;
+}
+
+/* Discreet age circle — sits on the photo corner when a photo is present. */
+.doctor-detail-age {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.35rem;
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  background: linear-gradient(160deg, #1a7a76 0%, var(--accent-deep) 100%);
+  color: #f5fffe;
+  font-family: var(--font);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  box-shadow: 0 2px 8px rgba(6, 61, 60, 0.28);
+  pointer-events: none;
+  user-select: none;
+}
+
+.doctor-detail-age[hidden] {
+  display: none !important;
+}
+
+/* Age alone (no photo): sit as a quiet badge in the header photo column. */
+.doctor-detail-photo-wrap.is-age-only .doctor-detail-age {
+  position: static;
+  right: auto;
+  bottom: auto;
+  box-shadow: 0 1px 4px rgba(6, 61, 60, 0.18);
 }
 
 .doctor-detail-photo.has-source-tip {
@@ -1588,6 +1640,14 @@ td.empty {
   .doctor-detail-header {
     grid-template-columns: 1fr;
     justify-items: start;
+  }
+
+  .doctor-detail-photo-wrap {
+    width: min(9rem, 42vw);
+  }
+
+  .doctor-detail-photo-wrap.is-age-only {
+    width: auto;
   }
 
   .doctor-detail-photo {
