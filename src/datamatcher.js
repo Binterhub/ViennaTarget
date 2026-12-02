@@ -134,10 +134,10 @@ class DataMatcherClient {
    * Product-focus search jobs:
    * - Poractant alfa → Zusatzfach Neonatologie und Pädiatrische Intensivmedizin
    * - Tacrolimus → Zusatzfach „Gastroenterologie und Hepatologie“ OR Nephrologie
-   *   OR Hauptfach Allgemeinchirurgie und Viszeralchirurgie / Thoraxchirurgie
+   *   OR Hauptfach Allgemeinchirurgie und Viszeralchirurgie (~2000 HCPs)
    * Do NOT seed every Hauptfach — that pulls the full ~35k Austria corpus.
    * Country alone is rejected by upstream; pair country + specialization fields.
-   * Some Hauptfach values 400 without a city — seed those with Austrian cities.
+   * AllgVisz 400s without a city — seed with Austrian cities.
    */
   buildSearchJobs() {
     const country = config.country;
@@ -169,7 +169,7 @@ class DataMatcherClient {
     const cities = config.tacrolimusCitySeeds || [];
     for (const haupt of config.tacrolimusSpecializationSeeds || []) {
       // Country + specialization alone returns HTTP 400 ("Nullable object…") for
-      // Allgemeinchirurgie und Viszeralchirurgie / Thoraxchirurgie — unlock via city.
+      // Allgemeinchirurgie und Viszeralchirurgie — unlock via city.
       if (cities.length) {
         for (const city of cities) {
           jobs.push({
@@ -414,11 +414,11 @@ function hasTacrolimusZusatzfach(doc) {
 }
 
 function hasTacrolimusHauptfach(doc) {
-  // Matches „Allgemeinchirurgie und Viszeralchirurgie“, bare Viszeralchirurgie, Thoraxchirurgie.
+  // Matches „Allgemeinchirurgie und Viszeralchirurgie“ (and bare Viszeralchirurgie if present).
   const raw = doc && doc.specialization != null ? String(doc.specialization) : '';
   if (!raw.trim()) return false;
   const norm = normalizeAdditivfachPart(raw);
-  return norm.includes('viszeralchirurgie') || norm.includes('thoraxchirurgie');
+  return norm.includes('viszeralchirurgie');
 }
 
 function matchesTacrolimusFocus(doc) {

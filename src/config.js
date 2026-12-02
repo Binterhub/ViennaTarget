@@ -21,14 +21,12 @@ const TACROLIMUS_ADDITIONAL_SPECIALIZATIONS = [
 ];
 
 /**
- * Tacrolimus corpus: Hauptfach containing Viszeralchirurgie / Thoraxchirurgie.
- * Official ÖÄK string is „Allgemeinchirurgie und Viszeralchirurgie“
- * (bare „Viszeralchirurgie“ returns 0 upstream).
- * Country+specialization alone 400s for these — pair with city seeds in datamatcher.
+ * Tacrolimus corpus: Hauptfach „Allgemeinchirurgie und Viszeralchirurgie“.
+ * Bare „Viszeralchirurgie“ returns 0 upstream; Thoraxchirurgie dropped (~2000 HCP target).
+ * Country+specialization alone 400s — pair with city seeds in datamatcher.
  */
 const TACROLIMUS_SPECIALIZATION_SEEDS = [
   'Allgemeinchirurgie und Viszeralchirurgie',
-  'Thoraxchirurgie',
 ];
 
 /** Austrian cities used to unlock Tacrolimus Hauptfach pulls upstream. */

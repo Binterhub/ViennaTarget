@@ -127,6 +127,7 @@ function buildMockDoctors() {
       firstname: 'Julia',
       lastname: 'Binder',
       city: 'Salzburg',
+      // Non-Tacrolimus control (Thoraxchirurgie intentionally out of Tacrolimus scope).
       specialization: 'Thoraxchirurgie',
       additionalspecialization: '',
     },
