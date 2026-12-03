@@ -10,8 +10,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css?v=brands-1" />
-    <script src="/marken.js?v=brands-1" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=brands-2" />
+    <script src="/marken.js?v=brands-2" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -43,6 +43,12 @@
           <div class="header-actions">
             <a href="/" class="header-link">Ärzte</a>
             <a href="/marken.html" class="header-link is-current" aria-current="page">Marken</a>
+            <a
+              href="/marken.html?ingredient=Tacrolimus"
+              class="btn btn-tacrolimus"
+              id="btn-tacrolimus-marken"
+              title="Marken-Ranking: Tacrolimus nach Score"
+            >Tacrolimus</a>
             <a href="/glossar.html" class="header-link">Glossar</a>
             <a href="/usecases.html" class="header-link">Use Cases</a>
             <button type="button" id="btn-logout" class="btn btn-ghost">Abmelden</button>
@@ -77,6 +83,14 @@
               <option value="">Alle Brands</option>
             </select>
           </label>
+          <button
+            type="button"
+            id="btn-tacrolimus-filter"
+            class="btn btn-tacrolimus"
+            title="Nur Tacrolimus · höchster Score zuerst"
+          >
+            Tacrolimus
+          </button>
           <p id="results-summary" class="marken-summary">Keine Daten geladen.</p>
         </div>
         <div class="table-scroll">

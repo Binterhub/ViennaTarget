@@ -40,8 +40,12 @@ const el = {
   loadingTitle: document.getElementById('loading-title'),
   loadingElapsed: document.getElementById('loading-elapsed'),
   btnLogout: document.getElementById('btn-logout'),
+  btnTacrolimusFilter: document.getElementById('btn-tacrolimus-filter'),
+  btnTacrolimusMarken: document.getElementById('btn-tacrolimus-marken'),
   productFocusButtons: () =>
     Array.from(document.querySelectorAll('[data-product-focus]')),
+  tacrolimusButtons: () =>
+    Array.from(document.querySelectorAll('.btn-tacrolimus')),
 };
 
 function text(value) {
@@ -149,6 +153,8 @@ function setProductFocus(focusId, { refilter = true } = {}) {
   if (refilter) {
     applyDefaultBrandFilter();
     renderTable();
+  } else {
+    syncTacrolimusButtons();
   }
 }
 
@@ -221,8 +227,78 @@ function rebuildBrandOptions() {
   }
 }
 
+function findBrandOptionByIngredient(ingredient) {
+  const want = normalize(ingredient);
+  if (!want) return null;
+  return (
+    state.brandOptions.find((b) => normalize(b.activeingredient) === want) ||
+    state.brandOptions.find((b) => normalize(b.activeingredient).includes(want)) ||
+    state.brandOptions.find((b) => normalize(b.brandname) === want) ||
+    null
+  );
+}
+
+function syncTacrolimusButtons() {
+  const match = findBrandOptionByIngredient('Tacrolimus');
+  const active = Boolean(match && state.brandFilter === brandOptionKey(match));
+  el.tacrolimusButtons().forEach((btn) => {
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+function syncMarkenUrl() {
+  try {
+    const url = new URL(window.location.href);
+    const match = findBrandOptionByIngredient('Tacrolimus');
+    const isTac =
+      match && state.brandFilter === brandOptionKey(match);
+    if (isTac) url.searchParams.set('ingredient', 'Tacrolimus');
+    else url.searchParams.delete('ingredient');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    // ignore
+  }
+}
+
+/** Filter to Tacrolimus activeingredient + score descending (top-down). */
+function applyTacrolimusBrandFilter({ render = true } = {}) {
+  state.productFocus = 'tacrolimus';
+  try {
+    sessionStorage.setItem('neotarget-product-focus', 'tacrolimus');
+  } catch {
+    // ignore
+  }
+  syncProductFocusUi();
+  rebuildBrandOptions();
+  const match = findBrandOptionByIngredient('Tacrolimus');
+  state.sortKey = 'score';
+  state.sortDir = 'desc';
+  if (match && el.brandFilter) {
+    const key = brandOptionKey(match);
+    state.brandFilter = key;
+    el.brandFilter.value = key;
+  } else if (el.brandFilter) {
+    state.brandFilter = '';
+    el.brandFilter.value = '';
+  }
+  syncTacrolimusButtons();
+  syncMarkenUrl();
+  if (render) renderTable();
+}
+
 function applyDefaultBrandFilter() {
   rebuildBrandOptions();
+  let ingredientHint = '';
+  try {
+    ingredientHint = new URLSearchParams(window.location.search).get('ingredient') || '';
+  } catch {
+    ingredientHint = '';
+  }
+  if (normalize(ingredientHint) === 'tacrolimus') {
+    applyTacrolimusBrandFilter({ render: false });
+    return;
+  }
   const meta = activeProductFocusMeta();
   const preferIngredient = normalize(meta.preferIngredient);
   const preferBrand = normalize(meta.preferBrand);
@@ -240,6 +316,7 @@ function applyDefaultBrandFilter() {
     state.brandFilter = key;
     el.brandFilter.value = key;
   }
+  syncTacrolimusButtons();
 }
 
 function buildRows() {
@@ -291,6 +368,7 @@ function updateSortHeaders() {
 function renderTable() {
   buildRows();
   updateSortHeaders();
+  syncTacrolimusButtons();
   if (el.resultsSummary) {
     const brandLabel =
       state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) || null;
@@ -442,8 +520,21 @@ function bindEvents() {
   if (el.brandFilter) {
     el.brandFilter.addEventListener('change', () => {
       state.brandFilter = el.brandFilter.value || '';
+      syncTacrolimusButtons();
+      syncMarkenUrl();
       renderTable();
     });
+  }
+
+  const onTacrolimusClick = (event) => {
+    event.preventDefault();
+    applyTacrolimusBrandFilter({ render: true });
+  };
+  if (el.btnTacrolimusFilter) {
+    el.btnTacrolimusFilter.addEventListener('click', onTacrolimusClick);
+  }
+  if (el.btnTacrolimusMarken) {
+    el.btnTacrolimusMarken.addEventListener('click', onTacrolimusClick);
   }
 
   if (el.table) {
