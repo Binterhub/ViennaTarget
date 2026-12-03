@@ -718,19 +718,27 @@ async function enrichAllBrands(doctors, { priorityFocusId = '', onPriorityReady 
 
   const total = need.length;
   let done = 0;
+  let blocking = true;
   setLoading(true, 'Marken-Scores werden geladen…', `Fortschritt: 0 / ${total}`);
+
+  function progressText() {
+    return (
+      `Fortschritt: ${Math.min(done, total)} / ${total}` +
+      (already ? ` · ${already} bereits vorhanden` : '')
+    );
+  }
 
   async function runQueue(queue, label) {
     for (let i = 0; i < queue.length; i += RELATED_BATCH) {
       const chunk = queue.slice(i, i + RELATED_BATCH);
       await enrichBrandChunk(byId, chunk);
       done += chunk.length;
-      setLoading(
-        true,
-        label,
-        `Fortschritt: ${Math.min(done, total)} / ${total}` +
-          (already ? ` · ${already} bereits vorhanden` : '')
-      );
+      if (blocking) {
+        setLoading(true, label, progressText());
+      } else {
+        // Priority Potenzialanalyse already visible — don't re-block the page.
+        showBanner(`${label} · ${progressText()}`);
+      }
     }
   }
 
@@ -738,10 +746,13 @@ async function enrichAllBrands(doctors, { priorityFocusId = '', onPriorityReady 
     await runQueue(priorityNeed, 'Marken-Scores (Fokus) werden geladen…');
     if (typeof onPriorityReady === 'function') {
       onPriorityReady([...byId.values()]);
+      // Unblock UI once Curosurf/Envarsus Fokus scores are painted.
+      setLoading(false);
+      blocking = false;
     }
   }
   if (restNeed.length) {
-    await runQueue(restNeed, 'Marken-Scores werden geladen…');
+    await runQueue(restNeed, 'Weitere Brand-Scores werden nachgeladen…');
   }
   setLoading(false);
   return [...byId.values()];
