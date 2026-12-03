@@ -13,6 +13,7 @@
     '2m': { label: '2 Monate', months: 2 },
     '6m': { label: '6 Monate', months: 6 },
     '1y': { label: '1 Jahr', months: 12 },
+    '2y': { label: '2 Jahre', months: 24 },
   };
 
   const PAGE_SIZE = 25;
