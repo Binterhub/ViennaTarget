@@ -1980,6 +1980,54 @@ td.empty {
 }
 
 /* Marken ranking page */
+.marken-intro {
+  margin: 0 0 1rem;
+  max-width: 44rem;
+}
+
+.marken-intro-title {
+  margin: 0;
+  font-family: 'Source Serif 4', 'Fraunces', Georgia, serif;
+  font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--accent-deep);
+  letter-spacing: -0.01em;
+}
+
+.marken-intro-lead {
+  margin: 0.55rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.marken-intro-formula {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.45rem;
+  margin: 0.85rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  background: #eef6f5;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.marken-intro-formula-label {
+  color: var(--accent-deep);
+}
+
+.marken-intro-formula-eq,
+.marken-intro-formula-op {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .marken-toolbar {
   display: flex;
   flex-wrap: wrap;

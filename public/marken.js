@@ -32,7 +32,6 @@ const state = {
 
 const el = {
   banner: document.getElementById('banner'),
-  focusNote: document.getElementById('focus-note'),
   brandFilter: document.getElementById('brand-filter'),
   resultsSummary: document.getElementById('results-summary'),
   tbody: document.getElementById('marken-body'),
@@ -210,9 +209,6 @@ function syncProductFocusUi() {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
-  if (el.focusNote) {
-    el.focusNote.innerHTML = `Aktiv: <strong>${escapeHtml(meta.label)}</strong>`;
-  }
   document.title = `EvoEdge – Marken · ${meta.label}`;
 }
 
