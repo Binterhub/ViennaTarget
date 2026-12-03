@@ -33,8 +33,8 @@ Doctor-targeting web app focused on Zusatzfach **Neonatologie und Pädiatrische 
 1. Browser posts `{ password }` to `POST /api/login` (rate-limited).
 2. Server compares against **`APP_PASSWORD`** from the environment (timing-safe). Password is never logged and never returned in JSON.
 3. On success, server sets **`neotarget_session`**: HMAC-signed payload (`SESSION_SECRET`) with expiry (12h), `HttpOnly; SameSite=Lax`; `Secure` when `NODE_ENV=production`, when the request is HTTPS (`X-Forwarded-Proto` / `req.secure`), or when `COOKIE_SECURE=1`.
-4. Protected routes (`/`, `/marken`, `/glossar`, `/app.js`, `/marken.js`, `/styles.css`, `/api/doctors`, `/api/doctors/related`, `/api/fff`, `/api/meta`) require a valid session cookie.
-5. Public: `/login`, `/health`, `/impressum`, `/datenschutz`, `/datenquellen`, `/usecases`, `/assets`, `/login.css`, `/login.js`.
+4. Protected routes (`/`, `/marken`, `/glossar`, `/datenschutz`, `/app.js`, `/marken.js`, `/styles.css`, `/api/doctors`, `/api/doctors/related`, `/api/fff`, `/api/meta`) require a valid session cookie.
+5. Public: `/login`, `/health`, `/impressum`, `/datenschutz-login`, `/datenquellen`, `/usecases`, `/assets`, `/login.css`, `/login.js`.
 
 ### How to set the shared password
 

@@ -302,8 +302,13 @@ app.get(['/datenquellen', '/datenquellen.html'], (_req, res) => {
   res.sendFile(path.join(publicDir, 'datenquellen.html'));
 });
 
-// Public privacy policy (linked from app footer)
-app.get(['/datenschutz', '/datenschutz.html'], (_req, res) => {
+// Short login-related privacy notice (public; linked from /login only)
+app.get(['/datenschutz-login', '/datenschutz-login.html'], (_req, res) => {
+  res.sendFile(path.join(publicDir, 'datenschutz-login.html'));
+});
+
+// Full Datenschutzerklärung (authenticated / post-login footers)
+app.get(['/datenschutz', '/datenschutz.html'], requireAuth, (_req, res) => {
   res.sendFile(path.join(publicDir, 'datenschutz.html'));
 });
 
