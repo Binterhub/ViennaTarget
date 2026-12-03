@@ -2004,21 +2004,39 @@ td.empty {
   margin-left: auto;
 }
 
+.marken-table tbody tr.doctor-row {
+  cursor: pointer;
+}
+
+.marken-table tbody tr.doctor-row:hover {
+  background: #e7f2f0;
+}
+
+.marken-table tbody tr.doctor-row:focus-visible {
+  outline: 2px solid #8cbcb8;
+  outline-offset: -2px;
+}
+
+.marken-table th[data-sort='title'],
+.marken-table th[data-sort='firstname'],
+.marken-table td.cell-title,
+.marken-table td.cell-firstname {
+  font-weight: 500;
+}
+
+.marken-table th[data-sort='lastname'],
+.marken-table td.cell-lastname {
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+  vertical-align: top;
+}
+
 .marken-table th[data-sort='score'],
 .marken-table td.cell-score {
   text-align: right;
   font-variant-numeric: tabular-nums;
-}
-
-.marken-table td.cell-spec {
-  font-size: 0.76rem;
-  line-height: 1.3;
-  color: var(--muted);
-  max-width: 14rem;
-}
-
-.marken-table tr.doctor-row {
-  cursor: pointer;
+  font-weight: 700;
 }
 
 .header-link.is-current {

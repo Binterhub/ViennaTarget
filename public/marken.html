@@ -10,9 +10,10 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css?v=marken-export-1" />
+    <link rel="stylesheet" href="/styles.css?v=marken-shared-1" />
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-    <script src="/marken.js?v=marken-export-1" defer></script>
+    <script src="/doctor-detail.js?v=marken-shared-1" defer></script>
+    <script src="/marken.js?v=marken-shared-1" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -121,12 +122,12 @@
           <table id="marken-table" class="marken-table">
             <thead>
               <tr>
-                <th data-sort="title">Title</th>
-                <th data-sort="firstname">Firstname</th>
-                <th data-sort="lastname">Lastname</th>
-                <th data-sort="city">City</th>
-                <th data-sort="specialization">Specialization</th>
-                <th data-sort="additionalspecialization">AdditionalSpecialization</th>
+                <th data-sort="title">Titel</th>
+                <th data-sort="firstname">Vorname</th>
+                <th data-sort="lastname">Nachname</th>
+                <th data-sort="specialization">Hauptfach</th>
+                <th data-sort="additionalspecialization">Zusatzfach</th>
+                <th data-sort="city">Ort</th>
                 <th data-sort="score">Score</th>
               </tr>
             </thead>
@@ -171,6 +172,67 @@
           <dl id="doctor-detail-fields" class="doctor-detail-fields"></dl>
         </aside>
       </div>
+    </div>
+
+    <!-- PubMed publications: right-side pane (mutually exclusive with social preview). -->
+    <div id="pubs-preview" class="pubs-preview" hidden>
+      <div class="pubs-preview-toolbar">
+        <button type="button" id="pubs-preview-close" class="btn btn-secondary" aria-label="Publikationen schließen">
+          Schließen
+        </button>
+      </div>
+      <aside
+        class="pubs-preview-panel"
+        role="complementary"
+        aria-label="PubMed Publikationen"
+      >
+        <img
+          class="pubs-preview-logo"
+          src="/assets/pubmed-logo.png"
+          alt="PubMed"
+          width="720"
+          height="258"
+          decoding="async"
+        />
+        <ol id="pubs-preview-list" class="pubs-preview-list"></ol>
+      </aside>
+    </div>
+
+    <!-- Link/profile preview: rightmost, to the right of Detail. -->
+    <div id="social-preview" class="social-preview" hidden>
+      <div class="social-preview-toolbar">
+        <button type="button" id="social-preview-close" class="btn btn-secondary" aria-label="Preview schließen">
+          Schließen
+        </button>
+      </div>
+      <aside
+        class="social-preview-panel"
+        role="complementary"
+        aria-labelledby="social-preview-title"
+      >
+        <div id="social-preview-icon" class="social-preview-icon" aria-hidden="true"></div>
+        <p class="social-preview-kicker">Preview</p>
+        <h2 id="social-preview-title" class="social-preview-title">–</h2>
+        <p id="social-preview-host" class="social-preview-host"></p>
+        <p id="social-preview-url" class="social-preview-url"></p>
+        <div class="social-preview-actions">
+          <a
+            id="social-preview-open"
+            class="btn btn-primary social-preview-open"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            In neuem Tab öffnen
+          </a>
+          <button type="button" id="social-preview-copy" class="btn btn-secondary">
+            Link kopieren
+          </button>
+        </div>
+        <p class="social-preview-note">
+          Externe Profile werden nicht eingebettet.
+        </p>
+      </aside>
     </div>
 
     <footer class="site-footer">
