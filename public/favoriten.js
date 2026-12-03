@@ -252,11 +252,22 @@ function syncGroupSelect() {
   syncGroupControls();
 }
 
-function selectGroup(groupId, { refilter = true } = {}) {
+function selectGroup(groupId, { refilter = true, showMembers = true } = {}) {
   state.activeGroupId = text(groupId).trim();
   state.checked.clear();
+  state.page = 1;
   const group = activeGroup();
   if (el.groupName) el.groupName.value = group ? group.name : '';
+
+  // Tile click → show this group's saved doctors (not the full Fokus list).
+  if (showMembers && group) {
+    state.viewGroupOnly = true;
+    if (el.viewGroupOnly) el.viewGroupOnly.checked = true;
+  } else if (!group) {
+    state.viewGroupOnly = false;
+    if (el.viewGroupOnly) el.viewGroupOnly.checked = false;
+  }
+
   try {
     if (state.activeGroupId) localStorage.setItem(ACTIVE_GROUP_KEY, state.activeGroupId);
     else localStorage.removeItem(ACTIVE_GROUP_KEY);
@@ -265,6 +276,18 @@ function selectGroup(groupId, { refilter = true } = {}) {
   }
   syncGroupSelect();
   if (refilter) applyFilters();
+  if (group) {
+    showBanner(
+      `Gruppe „${group.name}“ · ${group.evoids.length} gespeicherte Ärzte.`
+    );
+    if (el.table) {
+      try {
+        el.table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch {
+        // ignore
+      }
+    }
+  }
 }
 
 function syncGroupControls() {
@@ -370,6 +393,12 @@ function snapshotDoctor(doc) {
   };
 }
 
+function doctorByEvoid(evoid) {
+  const key = text(evoid).trim();
+  if (!key) return null;
+  return state.doctors.find((d) => doctorKey(d) === key) || null;
+}
+
 function applyFilters() {
   const nameQ = normalize(el.filterName && el.filterName.value);
   const evoidQ = normalize(el.filterEvoid && el.filterEvoid.value);
@@ -378,11 +407,28 @@ function applyFilters() {
   const group = activeGroup();
   const groupSet = new Set(group ? group.evoids : []);
 
-  let rows = state.doctors.filter(matchesActiveProductFocus);
-
+  let rows;
   if (state.viewGroupOnly) {
-    if (!group) rows = [];
-    else rows = rows.filter((d) => groupSet.has(doctorKey(d)));
+    // Group view: show saved members even if outside current product focus.
+    if (!group) {
+      rows = [];
+    } else {
+      rows = group.evoids.map((id) => {
+        const found = doctorByEvoid(id);
+        if (found) return found;
+        return {
+          evoid: id,
+          title: '',
+          firstname: '',
+          lastname: `(EVOID ${id})`,
+          specialization: 'Nicht im aktuellen Corpus',
+          additionalspecialization: '',
+          city: '',
+        };
+      });
+    }
+  } else {
+    rows = state.doctors.filter(matchesActiveProductFocus);
   }
 
   rows = rows.filter((doc) => {
@@ -431,12 +477,21 @@ function renderTable() {
 
   if (el.resultsSummary) {
     const checked = state.checked.size;
-    el.resultsSummary.textContent = `${state.filtered.length} Treffer · Seite ${state.page} · ${checked} markiert`;
+    if (state.viewGroupOnly && group) {
+      el.resultsSummary.textContent = `Gruppe „${group.name}“ · ${state.filtered.length} von ${group.evoids.length} gespeichert · Seite ${state.page}`;
+    } else {
+      el.resultsSummary.textContent = `${state.filtered.length} Treffer · Seite ${state.page} · ${checked} markiert`;
+    }
   }
 
   if (!slice.length) {
-    el.tbody.innerHTML =
-      '<tr><td colspan="8" class="empty">Keine Einträge für Filter / Fokus / Gruppe.</td></tr>';
+    const emptyMsg =
+      state.viewGroupOnly && group
+        ? group.evoids.length
+          ? 'Gespeicherte Ärzte noch nicht im geladenen Corpus — bitte warten oder Fokus wechseln.'
+          : `Gruppe „${group.name}“ ist noch leer. Markieren Sie Ärzte und speichern Sie.`
+        : 'Keine Einträge für Filter / Fokus / Gruppe.';
+    el.tbody.innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(emptyMsg)}</td></tr>`;
   } else {
     el.tbody.innerHTML = slice
       .map((doc) => {
@@ -672,13 +727,15 @@ function bindEvents() {
   }
   if (el.groupList) {
     el.groupList.addEventListener('click', (event) => {
-      const btn =
-        event.target && event.target.closest
-          ? event.target.closest('button.favoriten-group-card')
-          : null;
+      const target = event.target;
+      if (!target || !target.closest) return;
+      const btn = target.closest('button.favoriten-group-card');
       if (!btn || !el.groupList.contains(btn)) return;
       event.preventDefault();
-      selectGroup(btn.getAttribute('data-group-id') || '');
+      event.stopPropagation();
+      const id = btn.getAttribute('data-group-id') || '';
+      if (!id) return;
+      selectGroup(id, { showMembers: true });
     });
   }
 

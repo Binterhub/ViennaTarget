@@ -2294,6 +2294,11 @@ td.empty {
   cursor: pointer;
   font: inherit;
   box-shadow: 0 1px 2px rgba(21, 36, 40, 0.05);
+  pointer-events: auto;
+}
+
+.favoriten-group-card > * {
+  pointer-events: none;
 }
 
 .favoriten-group-card:hover {
