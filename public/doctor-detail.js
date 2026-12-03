@@ -242,7 +242,7 @@ function socialLabelForIcon(icon) {
     case 'homepage':
       return 'Homepage';
     case 'fachinfo':
-      return 'Produktinformation';
+      return 'Produktinfo';
     case 'sv':
       return 'Sachverständiger';
     default:
