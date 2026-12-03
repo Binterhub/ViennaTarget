@@ -285,7 +285,7 @@ function rebuildBrandOptions() {
       compareDe(a.activeingredient, b.activeingredient)
   );
   if (el.brandFilter) {
-    const options = ['<option value="">Alle Brands</option>'].concat(
+    const options = ['<option value="">Alle Marken</option>'].concat(
       state.brandOptions.map(
         (b) =>
           `<option value="${escapeHtml(brandOptionKey(b))}">${escapeHtml(
@@ -341,8 +341,27 @@ function syncShortcutBrandButton(brandName, buttons) {
 }
 
 function syncBrandShortcutButtons() {
-  syncShortcutBrandButton('Envarsus', el.envarsusButtons());
-  syncShortcutBrandButton('Curosurf', el.curosurfButtons());
+  const name = normalize(state.brandNameFilter);
+  const isEnvarsus = name === 'envarsus';
+  const isCurosurf = name === 'curosurf';
+
+  // Toolbar beside Marke dropdown: only the selected shortcut brand.
+  if (el.btnEnvarsusFilter) {
+    el.btnEnvarsusFilter.hidden = !isEnvarsus;
+    el.btnEnvarsusFilter.classList.toggle('is-active', isEnvarsus);
+    el.btnEnvarsusFilter.setAttribute('aria-pressed', isEnvarsus ? 'true' : 'false');
+  }
+  if (el.btnCurosurfFilter) {
+    el.btnCurosurfFilter.hidden = !isCurosurf;
+    el.btnCurosurfFilter.classList.toggle('is-active', isCurosurf);
+    el.btnCurosurfFilter.setAttribute('aria-pressed', isCurosurf ? 'true' : 'false');
+  }
+
+  // Header CTAs stay both visible.
+  const headerEnvarsus = el.envarsusButtons().filter((btn) => btn !== el.btnEnvarsusFilter);
+  const headerCurosurf = el.curosurfButtons().filter((btn) => btn !== el.btnCurosurfFilter);
+  syncShortcutBrandButton('Envarsus', headerEnvarsus);
+  syncShortcutBrandButton('Curosurf', headerCurosurf);
 }
 
 function syncMarkenUrl() {
@@ -609,9 +628,9 @@ function renderTable() {
       null;
     const brandText = brandLabel
       ? brandOptionLabel(brandLabel)
-      : state.brandNameFilter
+        : state.brandNameFilter
         ? state.brandNameFilter
-        : 'alle Brands';
+        : 'alle Marken';
     el.resultsSummary.textContent = state.rows.length
       ? `${state.rows.length} Zeilen · Filter: ${brandText}`
       : `Keine Marken-Treffer · Filter: ${brandText}`;

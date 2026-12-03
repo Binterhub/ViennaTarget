@@ -12,10 +12,10 @@
     />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
-    <link rel="stylesheet" href="/styles.css?v=no-aerzte-nav-1" />
+    <link rel="stylesheet" href="/styles.css?v=marke-selected-1" />
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-    <script src="/doctor-detail.js?v=no-aerzte-nav-1" defer></script>
-    <script src="/marken.js?v=no-aerzte-nav-1" defer></script>
+    <script src="/doctor-detail.js?v=marke-selected-1" defer></script>
+    <script src="/marken.js?v=marke-selected-1" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -87,9 +87,9 @@
         </header>
         <div class="marken-toolbar">
           <label class="field">
-            <span>Brand</span>
+            <span>Marke</span>
             <select id="brand-filter" name="brand">
-              <option value="">Alle Brands</option>
+              <option value="">Alle Marken</option>
             </select>
           </label>
           <button
@@ -97,6 +97,7 @@
             id="btn-envarsus-filter"
             class="btn btn-envarsus"
             title="Nur Envarsus · höchster Score zuerst"
+            hidden
           >
             Envarsus
           </button>
@@ -105,6 +106,7 @@
             id="btn-curosurf-filter"
             class="btn btn-curosurf"
             title="Nur Curosurf · höchster Score zuerst"
+            hidden
           >
             Curosurf
           </button>
