@@ -462,6 +462,12 @@ function markOpenDoctorRow() {
   });
 }
 
+function formatScoreWhole(score) {
+  const n = Number(score);
+  if (!Number.isFinite(n)) return text(score).trim() || '–';
+  return String(Math.round(n));
+}
+
 function stampExportFilename() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
@@ -488,7 +494,10 @@ function exportFilteredXlsx() {
     Ort: text(r.city),
     Brand: text(r.brandname),
     Wirkstoff: text(r.activeingredient),
-    Score: Number.isFinite(Number(r.score)) ? Number(r.score) : text(r.score),
+    Score: (() => {
+      const n = Number(r.score);
+      return Number.isFinite(n) ? Math.round(n) : text(r.score);
+    })(),
   }));
 
   const sheet = XLSX.utils.json_to_sheet(rows);
@@ -530,8 +539,8 @@ function renderTable() {
         <td class="cell-lastname"><button type="button" class="lastname-link" data-open-doctor="${id}">${lastname}</button></td>
         <td class="cell-specialty">${escapeHtml(r.specialization || '')}</td>
         <td class="cell-specialty">${escapeHtml(r.additionalspecialization || '')}</td>
-        <td>${escapeHtml(r.city || '')}</td>
-        <td class="cell-score">${escapeHtml(String(r.score))}</td>
+        <td class="cell-city">${escapeHtml(r.city || '')}</td>
+        <td class="cell-score">${escapeHtml(formatScoreWhole(r.score))}</td>
       </tr>`;
     })
     .join('');
