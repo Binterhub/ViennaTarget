@@ -10,8 +10,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css?v=favoriten-6" />
-    <script src="/favoriten.js?v=favoriten-6" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=favoriten-7" />
+    <script src="/favoriten.js?v=favoriten-7" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -120,7 +120,7 @@
         </div>
       </div>
 
-      <section class="filters filters-compact" aria-label="Filter">
+      <section id="favoriten-filters" class="filters filters-compact" aria-label="Filter" hidden>
         <form id="favoriten-filter-form" class="filter-form" autocomplete="off">
           <div class="filter-row filter-row-compact">
             <label class="field field-name">
@@ -143,16 +143,17 @@
           <div class="filter-actions">
             <button type="button" id="btn-reset" class="btn btn-secondary btn-compact">Filter zurücksetzen</button>
             <label class="favoriten-view-toggle">
-              <input type="checkbox" id="view-group-only" />
+              <input type="checkbox" id="view-group-only" checked />
               Nur gespeicherte Ärzte dieser Gruppe
             </label>
+            <span class="favoriten-view-hint">Abwählen = Corpus durchsuchen zum Hinzufügen</span>
           </div>
         </form>
       </section>
 
-      <section class="results" aria-label="Ärzteliste Favoriten">
+      <section id="favoriten-results" class="results" aria-label="Ärzteliste Favoriten" hidden>
         <div class="results-toolbar">
-          <p id="results-summary">Keine Daten geladen.</p>
+          <p id="results-summary">Gruppe wählen, um Ärzte zu sehen.</p>
           <div class="results-toolbar-actions">
             <label class="page-size">
               <span>Zeilen pro Seite</span>
@@ -177,7 +178,7 @@
             </thead>
             <tbody id="favoriten-body">
               <tr>
-                <td colspan="3" class="empty">Daten werden geladen…</td>
+                <td colspan="3" class="empty">Gruppe anklicken, um gespeicherte Ärzte zu sehen.</td>
               </tr>
             </tbody>
           </table>

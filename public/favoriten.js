@@ -26,7 +26,8 @@ const state = {
   groups: [],
   activeGroupId: '',
   checked: new Set(),
-  viewGroupOnly: false,
+  // Favoriten opens on group tiles only — never the full A–Z corpus.
+  viewGroupOnly: true,
   sortKey: 'lastname',
   sortDir: 'asc',
   page: 1,
@@ -201,10 +202,30 @@ function persistGroups() {
 /** Paint saved groups from localStorage before any async doctor fetch. */
 function hydrateGroupsFromStorage() {
   state.groups = loadGroups();
-  state.activeGroupId = loadActiveGroupId(state.groups);
+  // First paint: tiles only — do not auto-open last group or the A–Z directory.
+  state.activeGroupId = '';
+  state.viewGroupOnly = true;
+  if (el.viewGroupOnly) el.viewGroupOnly.checked = true;
+  try {
+    localStorage.removeItem(ACTIVE_GROUP_KEY);
+  } catch {
+    // ignore
+  }
   syncGroupSelect();
   renderGroupList();
   syncGroupControls();
+  syncMembersPanel();
+}
+
+/** Show doctor list only after a group is chosen (members or optional corpus browse). */
+function syncMembersPanel() {
+  const group = activeGroup();
+  const show = Boolean(group);
+  const filters = document.getElementById('favoriten-filters');
+  const results = document.getElementById('favoriten-results');
+  if (filters) filters.hidden = !show;
+  if (results) results.hidden = !show;
+  document.body.classList.toggle('favoriten-has-group', show);
 }
 
 function activeGroup() {
@@ -266,16 +287,17 @@ function selectGroup(groupId, { refilter = true, showMembers = true } = {}) {
   state.activeGroupId = text(groupId).trim();
   state.checked.clear();
   state.page = 1;
+  closeDoctorDetail();
   const group = activeGroup();
   if (el.groupName) el.groupName.value = group ? group.name : '';
 
-  // Tile click → show this group's saved doctors (not the full Fokus list).
+  // Tile / select → always members of that group (never dump full A–Z).
   if (showMembers && group) {
     state.viewGroupOnly = true;
     if (el.viewGroupOnly) el.viewGroupOnly.checked = true;
   } else if (!group) {
-    state.viewGroupOnly = false;
-    if (el.viewGroupOnly) el.viewGroupOnly.checked = false;
+    state.viewGroupOnly = true;
+    if (el.viewGroupOnly) el.viewGroupOnly.checked = true;
   }
 
   try {
@@ -285,18 +307,26 @@ function selectGroup(groupId, { refilter = true, showMembers = true } = {}) {
     // ignore
   }
   syncGroupSelect();
+  syncMembersPanel();
   if (refilter) applyFilters();
   if (group) {
     showBanner(
       `Gruppe „${group.name}“ · ${group.evoids.length} gespeicherte Ärzte.`
     );
-    if (el.table) {
+    const results = document.getElementById('favoriten-results');
+    if (results) {
       try {
-        el.table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        results.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch {
         // ignore
       }
     }
+  } else {
+    showBanner(
+      state.groups.length
+        ? 'Gruppe wählen, um gespeicherte Ärzte zu sehen.'
+        : 'Noch keine Gruppen — legen Sie unten eine an.'
+    );
   }
 }
 
@@ -413,29 +443,28 @@ function applyFilters() {
   const cityQ = normalize(el.filterCity && el.filterCity.value);
   const specQ = normalize(el.filterSpec && el.filterSpec.value);
   const group = activeGroup();
-  const groupSet = new Set(group ? group.evoids : []);
 
   let rows;
-  if (state.viewGroupOnly) {
-    // Group view: show saved members even if outside current product focus.
-    if (!group) {
-      rows = [];
-    } else {
-      rows = group.evoids.map((id) => {
-        const found = doctorByEvoid(id);
-        if (found) return found;
-        return {
-          evoid: id,
-          title: '',
-          firstname: '',
-          lastname: `(EVOID ${id})`,
-          specialization: 'Nicht im aktuellen Corpus',
-          additionalspecialization: '',
-          city: '',
-        };
-      });
-    }
+  // Without an active group the Favoriten page stays on tiles — never A–Z.
+  if (!group) {
+    rows = [];
+  } else if (state.viewGroupOnly) {
+    // Group members (even if outside current product focus).
+    rows = group.evoids.map((id) => {
+      const found = doctorByEvoid(id);
+      if (found) return found;
+      return {
+        evoid: id,
+        title: '',
+        firstname: '',
+        lastname: `(EVOID ${id})`,
+        specialization: 'Nicht im aktuellen Corpus',
+        additionalspecialization: '',
+        city: '',
+      };
+    });
   } else {
+    // Explicit corpus browse to mark doctors for Speichern into the active group.
     rows = state.doctors.filter(matchesActiveProductFocus);
   }
 
@@ -500,20 +529,26 @@ function renderTable() {
 
   if (el.resultsSummary) {
     const checked = state.checked.size;
-    if (state.viewGroupOnly && group) {
+    if (!group) {
+      el.resultsSummary.textContent = 'Gruppe wählen, um Ärzte zu sehen.';
+    } else if (state.viewGroupOnly) {
       el.resultsSummary.textContent = `Gruppe „${group.name}“ · ${state.filtered.length} von ${group.evoids.length} gespeichert · Seite ${state.page}`;
     } else {
-      el.resultsSummary.textContent = `${state.filtered.length} Treffer · Seite ${state.page} · ${checked} markiert`;
+      el.resultsSummary.textContent = `Corpus · ${state.filtered.length} Treffer · ${checked} markiert · Speichern → „${group.name}“`;
     }
   }
 
   if (!slice.length) {
-    const emptyMsg =
-      state.viewGroupOnly && group
-        ? group.evoids.length
-          ? 'Gespeicherte Ärzte noch nicht im geladenen Corpus — bitte warten oder Fokus wechseln.'
-          : `Gruppe „${group.name}“ ist noch leer. Markieren Sie Ärzte und speichern Sie.`
-        : 'Keine Einträge für Filter / Fokus / Gruppe.';
+    let emptyMsg = 'Keine Einträge.';
+    if (!group) {
+      emptyMsg = 'Gruppe anklicken, um gespeicherte Ärzte zu sehen.';
+    } else if (state.viewGroupOnly) {
+      emptyMsg = group.evoids.length
+        ? 'Gespeicherte Ärzte noch nicht im geladenen Corpus — bitte warten oder Fokus wechseln.'
+        : `Gruppe „${group.name}“ ist noch leer. „Corpus durchsuchen“ aktivieren, Ärzte markieren und Speichern.`;
+    } else {
+      emptyMsg = 'Keine Einträge für Filter / Fokus.';
+    }
     el.tbody.innerHTML = `<tr><td colspan="3" class="empty">${escapeHtml(emptyMsg)}</td></tr>`;
   } else {
     const openKey = text(state.openEvoid);
@@ -819,13 +854,10 @@ function createGroup() {
     updatedAt: new Date().toISOString(),
   };
   state.groups.push(group);
-  state.activeGroupId = group.id;
-  state.checked.clear();
   persistGroups();
-  syncGroupSelect();
+  selectGroup(group.id, { showMembers: true });
   if (el.groupName) el.groupName.value = name;
-  showBanner(`Gruppe „${name}“ angelegt.`);
-  applyFilters();
+  showBanner(`Gruppe „${name}“ angelegt — noch leer. Corpus durchsuchen, um Ärzte hinzuzufügen.`);
 }
 
 function renameGroup() {
@@ -860,13 +892,10 @@ function deleteGroup() {
   );
   if (!ok) return;
   state.groups = state.groups.filter((g) => g.id !== group.id);
-  state.activeGroupId = '';
-  state.checked.clear();
   if (el.groupName) el.groupName.value = '';
   persistGroups();
-  syncGroupSelect();
+  selectGroup('', { showMembers: false });
   showBanner(`Gruppe „${group.name}“ gelöscht.`);
-  applyFilters();
 }
 
 function saveCheckedToGroup() {
@@ -896,6 +925,10 @@ function saveCheckedToGroup() {
       ? `${added} Arzt/Ärzte zu „${group.name}“ hinzugefügt (${group.evoids.length} gesamt).`
       : `Alle markierten Ärzte waren bereits in „${group.name}“.`
   );
+  state.viewGroupOnly = true;
+  if (el.viewGroupOnly) el.viewGroupOnly.checked = true;
+  state.checked.clear();
+  state.page = 1;
   applyFilters();
 }
 
@@ -932,13 +965,13 @@ async function fetchDoctors() {
 }
 
 async function loadPage() {
-  showBanner('');
-  // Groups must paint from localStorage on first open, before corpus fetch.
-  hydrateGroupsFromStorage();
+  // Groups already painted synchronously; stay on tiles until a group is opened.
   if (state.groups.length) {
     showBanner(
-      `${state.groups.length} gespeicherte Gruppe(n) geladen. Ärztedaten folgen…`
+      `${state.groups.length} gespeicherte Gruppe(n). Klicken Sie eine Kachel, um Ärzte zu öffnen.`
     );
+  } else {
+    showBanner('Noch keine Favoriten-Gruppen. Legen Sie unten eine an.');
   }
   setLoading(true, 'Ärztedaten werden geladen…', 'Corpus');
   try {
@@ -947,10 +980,14 @@ async function loadPage() {
     state.doctors = Array.isArray(doctors) ? doctors : [];
     setLoading(false);
     applyFilters();
-    const g = state.groups.length
-      ? ` · ${state.groups.length} Favoriten-Gruppe(n)`
-      : '';
-    showBanner(`${state.doctors.length} HCPs geladen${g}.`);
+    syncMembersPanel();
+    if (!activeGroup()) {
+      showBanner(
+        state.groups.length
+          ? `${state.groups.length} Gruppe(n) · Corpus bereit. Klicken Sie eine Gruppe.`
+          : 'Corpus bereit. Legen Sie eine Gruppe an, um Favoriten zu speichern.'
+      );
+    }
   } catch (err) {
     setLoading(false);
     state.doctors = [];
@@ -1034,8 +1071,15 @@ function bindEvents() {
   }
   if (el.viewGroupOnly) {
     el.viewGroupOnly.addEventListener('change', () => {
+      // Checked = members only; unchecked = corpus browse to add into active group.
       state.viewGroupOnly = Boolean(el.viewGroupOnly.checked);
       state.page = 1;
+      state.checked.clear();
+      if (!activeGroup()) {
+        state.viewGroupOnly = true;
+        el.viewGroupOnly.checked = true;
+        showBanner('Bitte zuerst eine Gruppe wählen.', { error: true });
+      }
       applyFilters();
     });
   }
