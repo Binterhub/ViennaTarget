@@ -2826,6 +2826,12 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
   margin-top: 0.35rem;
 }
 
+.news-section + .news-section {
+  margin-top: 2.25rem;
+  padding-top: 1.35rem;
+  border-top: 1px solid var(--border);
+}
+
 .news-section-head {
   display: flex;
   flex-wrap: wrap;

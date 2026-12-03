@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * News · Delta Trace — PubMed publications in the selected window from today.
+ * News · Delta Trace — PubMed + Medienpräsenz in the selected window from today.
  * Corpus: Fokus HCPs that already have an ORCID.
- * Author name opens shared NeoTargetDoctorDetail pane.
+ * Author name opens shared NeoTargetDoctorDetail pane (Nachname bold).
  */
 (function () {
   const RANGES = {
@@ -25,11 +25,14 @@
 
   const state = {
     range: '1w',
-    page: 1,
-    total: 0,
-    pages: 1,
-    loading: false,
-    requestId: 0,
+    pubPage: 1,
+    mediaPage: 1,
+    pubTotal: 0,
+    mediaTotal: 0,
+    pubPages: 1,
+    mediaPages: 1,
+    pubRequestId: 0,
+    mediaRequestId: 0,
     openEvoid: null,
     doctorsByEvoid: new Map(),
     doctorsPromise: null,
@@ -40,10 +43,14 @@
     panel: document.getElementById('news-panel'),
     window: document.getElementById('news-window'),
     logout: document.getElementById('btn-logout'),
-    status: document.getElementById('news-pub-status'),
-    list: document.getElementById('news-pub-list'),
-    pager: document.getElementById('news-pub-pager'),
-    empty: document.getElementById('news-pub-empty'),
+    pubStatus: document.getElementById('news-pub-status'),
+    pubList: document.getElementById('news-pub-list'),
+    pubPager: document.getElementById('news-pub-pager'),
+    pubEmpty: document.getElementById('news-pub-empty'),
+    mediaStatus: document.getElementById('news-media-status'),
+    mediaList: document.getElementById('news-media-list'),
+    mediaPager: document.getElementById('news-media-pager'),
+    mediaEmpty: document.getElementById('news-media-empty'),
     doctorDetail: document.getElementById('doctor-detail'),
     doctorDetailTitle: document.getElementById('doctor-detail-title'),
     doctorDetailSub: document.getElementById('doctor-detail-sub'),
@@ -144,9 +151,8 @@
   }
 
   function markOpenAuthor() {
-    if (!el.list) return;
     const openKey = text(state.openEvoid);
-    el.list.querySelectorAll('[data-open-doctor]').forEach((btn) => {
+    document.querySelectorAll('.news-pub-list [data-open-doctor]').forEach((btn) => {
       btn.classList.toggle('is-open', Boolean(openKey) && btn.getAttribute('data-open-doctor') === openKey);
     });
   }
@@ -242,44 +248,46 @@
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('range', state.range);
-      if (state.page > 1) url.searchParams.set('page', String(state.page));
+      if (state.pubPage > 1) url.searchParams.set('page', String(state.pubPage));
       else url.searchParams.delete('page');
+      if (state.mediaPage > 1) url.searchParams.set('mediaPage', String(state.mediaPage));
+      else url.searchParams.delete('mediaPage');
       window.history.replaceState({}, '', url.pathname + url.search);
     } catch {
       // ignore
     }
   }
 
-  function setStatus(message, { error = false } = {}) {
-    if (!el.status) return;
+  function setStatus(node, message, { error = false } = {}) {
+    if (!node) return;
     if (!message) {
-      el.status.hidden = true;
-      el.status.textContent = '';
-      el.status.classList.remove('is-error');
+      node.hidden = true;
+      node.textContent = '';
+      node.classList.remove('is-error');
       return;
     }
-    el.status.hidden = false;
-    el.status.textContent = message;
-    el.status.classList.toggle('is-error', Boolean(error));
+    node.hidden = false;
+    node.textContent = message;
+    node.classList.toggle('is-error', Boolean(error));
   }
 
-  function renderItems(items) {
-    if (!el.list) return;
+  function renderFeedItems(listEl, items, { secondaryKey = 'journal' } = {}) {
+    if (!listEl) return;
     if (!items.length) {
-      el.list.hidden = true;
-      el.list.innerHTML = '';
+      listEl.hidden = true;
+      listEl.innerHTML = '';
       return;
     }
-    el.list.hidden = false;
-    el.list.innerHTML = items
+    listEl.hidden = false;
+    listEl.innerHTML = items
       .map((item) => {
         const title = escapeHtml(item.title || 'Ohne Titel');
         const href = escapeHtml(item.url || '#');
         const date = escapeHtml(formatPubDate(item.datePublished));
-        const journal = escapeHtml(item.journal || '');
+        const secondary = escapeHtml(item[secondaryKey] || '');
         const nameInner = formatAuthorNameHtml(item);
         const evoid = escapeHtml(text(item.evoid).trim());
-        const metaBits = [date, journal].filter(Boolean).join(' · ');
+        const metaBits = [date, secondary].filter(Boolean).join(' · ');
         const nameHtml = nameInner
           ? evoid
             ? `<button type="button" class="news-pub-author" data-open-doctor="${evoid}">${nameInner}</button>`
@@ -295,39 +303,38 @@
     markOpenAuthor();
   }
 
-  function renderPager() {
-    if (!el.pager) return;
-    const show = state.total >= PAGER_THRESHOLD && state.pages > 1;
+  function renderPager(pagerEl, { total, page, pages }) {
+    if (!pagerEl) return;
+    const show = total >= PAGER_THRESHOLD && pages > 1;
     if (!show) {
-      el.pager.hidden = true;
-      el.pager.innerHTML = '';
+      pagerEl.hidden = true;
+      pagerEl.innerHTML = '';
       return;
     }
-    el.pager.hidden = false;
-    const prevDisabled = state.page <= 1 ? ' disabled' : '';
-    const nextDisabled = state.page >= state.pages ? ' disabled' : '';
-    el.pager.innerHTML = `
+    pagerEl.hidden = false;
+    const prevDisabled = page <= 1 ? ' disabled' : '';
+    const nextDisabled = page >= pages ? ' disabled' : '';
+    pagerEl.innerHTML = `
       <button type="button" class="news-pager-btn" data-page="prev"${prevDisabled}>Zurück</button>
-      <span class="news-pager-status">Seite ${state.page} / ${state.pages}</span>
+      <span class="news-pager-status">Seite ${page} / ${pages}</span>
       <button type="button" class="news-pager-btn" data-page="next"${nextDisabled}>Weiter</button>
     `;
   }
 
   async function loadPublications() {
-    const reqId = ++state.requestId;
-    state.loading = true;
-    if (el.empty) el.empty.hidden = true;
-    if (el.list) {
-      el.list.hidden = true;
-      el.list.innerHTML = '';
+    const reqId = ++state.pubRequestId;
+    if (el.pubEmpty) el.pubEmpty.hidden = true;
+    if (el.pubList) {
+      el.pubList.hidden = true;
+      el.pubList.innerHTML = '';
     }
-    if (el.pager) el.pager.hidden = true;
-    setStatus('PubMed-Einträge werden geladen…');
+    if (el.pubPager) el.pubPager.hidden = true;
+    setStatus(el.pubStatus, 'PubMed-Einträge werden geladen…');
 
     try {
       const qs = new URLSearchParams({
         range: state.range,
-        page: String(state.page),
+        page: String(state.pubPage),
         pageSize: String(PAGE_SIZE),
       });
       const res = await fetch(`/api/news/publications?${qs}`, {
@@ -335,20 +342,20 @@
         credentials: 'same-origin',
         cache: 'no-store',
       });
-      if (reqId !== state.requestId) return;
+      if (reqId !== state.pubRequestId) return;
       if (res.status === 401) {
         window.location.href = '/login';
         return;
       }
       const data = await res.json();
-      if (reqId !== state.requestId) return;
+      if (reqId !== state.pubRequestId) return;
       if (!res.ok || !data || data.success === false) {
         throw new Error((data && data.error) || 'Laden fehlgeschlagen.');
       }
 
-      state.total = Number(data.total) || 0;
-      state.pages = Number(data.pages) || 1;
-      state.page = Number(data.page) || 1;
+      state.pubTotal = Number(data.total) || 0;
+      state.pubPages = Number(data.pages) || 1;
+      state.pubPage = Number(data.page) || 1;
 
       const bounds = rangeBounds(state.range);
       if (el.window) {
@@ -356,40 +363,112 @@
       }
 
       const items = Array.isArray(data.items) ? data.items : [];
-      if (!state.total) {
-        setStatus('');
-        if (el.empty) el.empty.hidden = false;
-        renderItems([]);
-        renderPager();
+      setStatus(el.pubStatus, '');
+      if (!state.pubTotal) {
+        if (el.pubEmpty) el.pubEmpty.hidden = false;
+        renderFeedItems(el.pubList, []);
       } else {
-        setStatus('');
-        if (el.empty) el.empty.hidden = true;
-        renderItems(items);
-        renderPager();
+        if (el.pubEmpty) el.pubEmpty.hidden = true;
+        renderFeedItems(el.pubList, items, { secondaryKey: 'journal' });
       }
+      renderPager(el.pubPager, {
+        total: state.pubTotal,
+        page: state.pubPage,
+        pages: state.pubPages,
+      });
       syncUrl();
     } catch (err) {
-      if (reqId !== state.requestId) return;
-      setStatus(err.message || 'Publikationen konnten nicht geladen werden.', { error: true });
-      if (el.empty) el.empty.hidden = true;
-      renderItems([]);
-      renderPager();
-    } finally {
-      if (reqId === state.requestId) state.loading = false;
+      if (reqId !== state.pubRequestId) return;
+      setStatus(el.pubStatus, err.message || 'Publikationen konnten nicht geladen werden.', {
+        error: true,
+      });
+      if (el.pubEmpty) el.pubEmpty.hidden = true;
+      renderFeedItems(el.pubList, []);
+      renderPager(el.pubPager, { total: 0, page: 1, pages: 1 });
     }
+  }
+
+  async function loadMedia() {
+    const reqId = ++state.mediaRequestId;
+    if (el.mediaEmpty) el.mediaEmpty.hidden = true;
+    if (el.mediaList) {
+      el.mediaList.hidden = true;
+      el.mediaList.innerHTML = '';
+    }
+    if (el.mediaPager) el.mediaPager.hidden = true;
+    setStatus(el.mediaStatus, 'Medienpräsenz wird geladen…');
+
+    try {
+      const qs = new URLSearchParams({
+        range: state.range,
+        page: String(state.mediaPage),
+        pageSize: String(PAGE_SIZE),
+      });
+      const res = await fetch(`/api/news/media?${qs}`, {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (reqId !== state.mediaRequestId) return;
+      if (res.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+      const data = await res.json();
+      if (reqId !== state.mediaRequestId) return;
+      if (!res.ok || !data || data.success === false) {
+        throw new Error((data && data.error) || 'Laden fehlgeschlagen.');
+      }
+
+      state.mediaTotal = Number(data.total) || 0;
+      state.mediaPages = Number(data.pages) || 1;
+      state.mediaPage = Number(data.page) || 1;
+
+      const items = Array.isArray(data.items) ? data.items : [];
+      setStatus(el.mediaStatus, '');
+      if (!state.mediaTotal) {
+        if (el.mediaEmpty) el.mediaEmpty.hidden = false;
+        renderFeedItems(el.mediaList, []);
+      } else {
+        if (el.mediaEmpty) el.mediaEmpty.hidden = true;
+        renderFeedItems(el.mediaList, items, { secondaryKey: 'outlet' });
+      }
+      renderPager(el.mediaPager, {
+        total: state.mediaTotal,
+        page: state.mediaPage,
+        pages: state.mediaPages,
+      });
+      syncUrl();
+    } catch (err) {
+      if (reqId !== state.mediaRequestId) return;
+      setStatus(el.mediaStatus, err.message || 'Medienpräsenz konnte nicht geladen werden.', {
+        error: true,
+      });
+      if (el.mediaEmpty) el.mediaEmpty.hidden = true;
+      renderFeedItems(el.mediaList, []);
+      renderPager(el.mediaPager, { total: 0, page: 1, pages: 1 });
+    }
+  }
+
+  function loadFeeds() {
+    loadPublications();
+    loadMedia();
   }
 
   function setRange(key, { resetPage = true } = {}) {
     const id = RANGES[key] ? key : '1w';
     state.range = id;
-    if (resetPage) state.page = 1;
+    if (resetPage) {
+      state.pubPage = 1;
+      state.mediaPage = 1;
+    }
     const bounds = rangeBounds(id);
     if (el.window) {
       el.window.textContent = `Zeitfenster: ${formatDe(bounds.start)} – ${formatDe(bounds.end)} (${bounds.label})`;
     }
     syncTabUi(id);
     syncUrl();
-    loadPublications();
+    loadFeeds();
   }
 
   function bindTabs() {
@@ -420,45 +499,55 @@
     });
   }
 
-  function bindPager() {
-    if (!el.pager) return;
-    el.pager.addEventListener('click', (event) => {
+  function bindPager(pagerEl, which) {
+    if (!pagerEl) return;
+    pagerEl.addEventListener('click', (event) => {
       const btn = event.target && event.target.closest
         ? event.target.closest('[data-page]')
         : null;
       if (!btn || btn.disabled) return;
-      const which = btn.getAttribute('data-page');
-      if (which === 'prev' && state.page > 1) {
-        state.page -= 1;
-        loadPublications();
-      } else if (which === 'next' && state.page < state.pages) {
-        state.page += 1;
-        loadPublications();
+      const dir = btn.getAttribute('data-page');
+      if (which === 'pub') {
+        if (dir === 'prev' && state.pubPage > 1) {
+          state.pubPage -= 1;
+          loadPublications();
+        } else if (dir === 'next' && state.pubPage < state.pubPages) {
+          state.pubPage += 1;
+          loadPublications();
+        }
+      } else if (which === 'media') {
+        if (dir === 'prev' && state.mediaPage > 1) {
+          state.mediaPage -= 1;
+          loadMedia();
+        } else if (dir === 'next' && state.mediaPage < state.mediaPages) {
+          state.mediaPage += 1;
+          loadMedia();
+        }
       }
     });
   }
 
-  function bindAuthorClicks() {
-    if (!el.list) return;
-    el.list.addEventListener('click', async (event) => {
+  function bindAuthorClicks(listEl, statusEl) {
+    if (!listEl) return;
+    listEl.addEventListener('click', async (event) => {
       const btn = event.target && event.target.closest
         ? event.target.closest('[data-open-doctor]')
         : null;
-      if (!btn || !el.list.contains(btn)) return;
+      if (!btn || !listEl.contains(btn)) return;
       event.preventDefault();
       const key = btn.getAttribute('data-open-doctor') || '';
       try {
         await ensureDoctorsLoaded();
         const doc = findDoctorByEvoid(key);
         if (!doc) {
-          setStatus('Personendaten für diese Autorin / diesen Autor nicht gefunden.', {
+          setStatus(statusEl, 'Personendaten für diese Autorin / diesen Autor nicht gefunden.', {
             error: true,
           });
           return;
         }
         await openDoctorDetail(doc);
       } catch (err) {
-        setStatus(err.message || 'Personendetails konnten nicht geöffnet werden.', {
+        setStatus(statusEl, err.message || 'Personendetails konnten nicht geöffnet werden.', {
           error: true,
         });
       }
@@ -467,17 +556,20 @@
 
   function initialState() {
     let range = '1w';
-    let page = 1;
+    let pubPage = 1;
+    let mediaPage = 1;
     try {
       const qs = new URLSearchParams(window.location.search);
       const qRange = qs.get('range');
       if (qRange && RANGES[qRange]) range = qRange;
       const qPage = Number(qs.get('page'));
-      if (Number.isFinite(qPage) && qPage >= 1) page = Math.floor(qPage);
+      if (Number.isFinite(qPage) && qPage >= 1) pubPage = Math.floor(qPage);
+      const qMedia = Number(qs.get('mediaPage'));
+      if (Number.isFinite(qMedia) && qMedia >= 1) mediaPage = Math.floor(qMedia);
     } catch {
       // ignore
     }
-    return { range, page };
+    return { range, pubPage, mediaPage };
   }
 
   if (el.logout) {
@@ -493,11 +585,13 @@
 
   initDoctorDetailModule();
   bindTabs();
-  bindPager();
-  bindAuthorClicks();
-  // Warm doctor corpus in parallel so author clicks open quickly.
+  bindPager(el.pubPager, 'pub');
+  bindPager(el.mediaPager, 'media');
+  bindAuthorClicks(el.pubList, el.pubStatus);
+  bindAuthorClicks(el.mediaList, el.mediaStatus);
   ensureDoctorsLoaded().catch(() => {});
   const init = initialState();
-  state.page = init.page;
+  state.pubPage = init.pubPage;
+  state.mediaPage = init.mediaPage;
   setRange(init.range, { resetPage: false });
 })();

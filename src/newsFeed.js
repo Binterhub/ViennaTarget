@@ -175,6 +175,136 @@ function collectPublicationItems(doctorsWithOrcid, relatedRows) {
   return Array.from(byPubId.values()).sort((a, b) => b.dateMs - a.dateMs);
 }
 
+const MEDIA_HOST_OUTLETS = [
+  { re: /(^|\.)kurier\.at$/i, name: 'Kurier' },
+  { re: /(^|\.)krone\.at$/i, name: 'Krone' },
+  { re: /(^|\.)diepresse\.com$/i, name: 'Die Presse' },
+  { re: /(^|\.)derstandard\.at$/i, name: 'Der Standard' },
+  { re: /(^|\.)orf\.at$/i, name: 'ORF' },
+  { re: /(^|\.)tt\.com$/i, name: 'Tiroler Tageszeitung' },
+  { re: /(^|\.)kleinezeitung\.at$/i, name: 'Kleine Zeitung' },
+  { re: /(^|\.)ots\.at$/i, name: 'OTS' },
+  { re: /(^|\.)oe24\.at$/i, name: 'oe24' },
+];
+
+function hostFromUrl(rawUrl) {
+  const href = String(rawUrl || '').trim();
+  if (!href) return '';
+  try {
+    const u = new URL(href.includes('://') ? href : `https://${href}`);
+    return (u.hostname || '').replace(/^www\./i, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function outletFromMediaUrl(url) {
+  const host = hostFromUrl(url);
+  if (!host) return '';
+  for (const row of MEDIA_HOST_OUTLETS) {
+    if (row.re.test(host)) return row.name;
+  }
+  return host;
+}
+
+function cleanMediaTitle(rawTitle) {
+  const raw = decodeHtmlEntities(String(rawTitle || '').trim());
+  if (!raw) return '';
+  const pipe = raw.match(/\s+[|\u2013\u2014-]\s*([^|–—-]{2,40})$/);
+  if (pipe) return raw.slice(0, pipe.index).trim() || raw;
+  return raw;
+}
+
+function doctorMetaByEvoid(doctors) {
+  const metaByEvoid = new Map();
+  for (const doc of doctors || []) {
+    const evoid = doctorEvoid(doc);
+    if (!evoid) continue;
+    const parts = doctorNameParts(doc);
+    metaByEvoid.set(evoid, {
+      evoid,
+      orcid: doctorOrcid(doc),
+      name: parts.name,
+      nameTitle: parts.title,
+      firstname: parts.firstname,
+      lastname: parts.lastname,
+      city: String(doc.city || '').trim(),
+    });
+  }
+  return metaByEvoid;
+}
+
+/**
+ * Flatten TVPress (Medienpräsenz) rows onto doctor meta; dedupe by URL.
+ * dateMs is filled later via resolveMediaDates (API DTO has no date).
+ * @param {object[]} doctorsWithOrcid
+ * @param {object[]} relatedRows
+ */
+function collectMediaItems(doctorsWithOrcid, relatedRows) {
+  const metaByEvoid = doctorMetaByEvoid(doctorsWithOrcid);
+  const byUrl = new Map();
+  for (const row of relatedRows || []) {
+    const evoid = String(row && row.evoid != null ? row.evoid : '').trim();
+    if (!evoid) continue;
+    const meta = metaByEvoid.get(evoid);
+    if (!meta) continue;
+    const items = Array.isArray(row.tvpress) ? row.tvpress : [];
+    for (const t of items) {
+      if (!t || typeof t !== 'object') continue;
+      const url = String(t.url || t.URL || '').trim();
+      if (!url) continue;
+      const existing = byUrl.get(url);
+      if (existing) {
+        if (!existing.authors.includes(meta.name) && meta.name) {
+          existing.authors.push(meta.name);
+        }
+        continue;
+      }
+      const title =
+        cleanMediaTitle(t.title || t.Title) ||
+        decodeHtmlEntities(String(t.description || t.Description || '').trim()).slice(0, 120) ||
+        url;
+      byUrl.set(url, {
+        id: url,
+        title,
+        outlet: outletFromMediaUrl(url),
+        description: decodeHtmlEntities(String(t.description || t.Description || '').trim()),
+        url,
+        datePublished: '',
+        dateMs: 0,
+        evoid: meta.evoid,
+        orcid: meta.orcid,
+        name: meta.name,
+        nameTitle: meta.nameTitle,
+        firstname: meta.firstname,
+        lastname: meta.lastname,
+        city: meta.city,
+        authors: meta.name ? [meta.name] : [],
+      });
+    }
+  }
+  return Array.from(byUrl.values());
+}
+
+/**
+ * Apply resolved dates; drop undated; sort newest first.
+ * @param {object[]} mediaItems
+ * @param {Map<string,{ms:number,iso:string}>} dateByUrl
+ */
+function applyMediaDates(mediaItems, dateByUrl) {
+  const out = [];
+  for (const item of mediaItems || []) {
+    const hit = dateByUrl && dateByUrl.get(item.url);
+    if (!hit || !hit.ms) continue;
+    out.push({
+      ...item,
+      dateMs: hit.ms,
+      datePublished: hit.iso || new Date(hit.ms).toISOString(),
+    });
+  }
+  return out.sort((a, b) => b.dateMs - a.dateMs);
+}
+
 function filterByRange(items, rangeKey, now = new Date()) {
   const bounds = rangeBounds(rangeKey, now);
   const filtered = (items || []).filter(
@@ -204,6 +334,8 @@ module.exports = {
   orcidCorpusDoctors,
   doctorEvoid,
   collectPublicationItems,
+  collectMediaItems,
+  applyMediaDates,
   filterByRange,
   paginate,
 };
