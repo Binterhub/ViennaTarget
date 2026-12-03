@@ -5,12 +5,14 @@ const { config } = require('./config');
 
 const COOKIE_NAME = 'neotarget_session';
 const MAX_AGE_MS = 12 * 60 * 60 * 1000; // 12 hours
+/** Reject absurd login payloads (DoS / log blow-ups). */
+const MAX_PASSWORD_CHARS = 256;
 
 function timingSafeEqualString(a, b) {
   const bufA = Buffer.from(String(a));
   const bufB = Buffer.from(String(b));
   if (bufA.length !== bufB.length) {
-    // Compare against self to keep timing roughly stable
+    // Keep a constant-time compare in the failure path (length still differs).
     crypto.timingSafeEqual(bufA, bufA);
     return false;
   }
@@ -64,22 +66,53 @@ function isAuthenticated(req) {
   return Boolean(verifyToken(cookies[COOKIE_NAME]));
 }
 
-function createSessionCookie() {
+/**
+ * Prefer Secure cookies on HTTPS (incl. cloudflared) without breaking plain
+ * http://localhost tunnel-free testing.
+ *
+ * Order: COOKIE_SECURE=0|1 override → production → req.secure / X-Forwarded-Proto.
+ */
+function shouldSetSecureCookie(req) {
+  const override = String(process.env.COOKIE_SECURE || '')
+    .trim()
+    .toLowerCase();
+  if (override === '0' || override === 'false' || override === 'off') return false;
+  if (override === '1' || override === 'true' || override === 'on') return true;
+  if (config.nodeEnv === 'production') return true;
+  if (req && req.secure) return true;
+  const proto = String(
+    (req && req.headers && (req.headers['x-forwarded-proto'] || req.headers['X-Forwarded-Proto'])) ||
+      ''
+  )
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  return proto === 'https';
+}
+
+function buildSessionCookieHeader(token, { clear = false, req = null } = {}) {
+  const secure = shouldSetSecureCookie(req) ? '; Secure' : '';
+  const maxAge = clear ? 0 : Math.floor(MAX_AGE_MS / 1000);
+  const value = clear ? '' : encodeURIComponent(token);
+  return `${COOKIE_NAME}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+function createSessionCookie(req) {
   const token = signPayload({
     v: 1,
     exp: Date.now() + MAX_AGE_MS,
   });
-  const secure = config.nodeEnv === 'production' ? '; Secure' : '';
-  return `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(MAX_AGE_MS / 1000)}${secure}`;
+  return buildSessionCookieHeader(token, { req });
 }
 
-function clearSessionCookie() {
-  const secure = config.nodeEnv === 'production' ? '; Secure' : '';
-  return `${COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`;
+function clearSessionCookie(req) {
+  return buildSessionCookieHeader('', { clear: true, req });
 }
 
 function verifyPassword(password) {
   if (!config.appPassword) return false;
+  if (typeof password !== 'string') return false;
+  if (!password || password.length > MAX_PASSWORD_CHARS) return false;
   return timingSafeEqualString(password, config.appPassword);
 }
 
@@ -96,9 +129,11 @@ function requireAuth(req, res, next) {
 
 module.exports = {
   COOKIE_NAME,
+  MAX_PASSWORD_CHARS,
   isAuthenticated,
   createSessionCookie,
   clearSessionCookie,
+  shouldSetSecureCookie,
   verifyPassword,
   requireAuth,
 };

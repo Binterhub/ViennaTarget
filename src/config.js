@@ -117,6 +117,10 @@ function assertProductionSecrets() {
     );
     process.exit(1);
   }
+  if (!config.appPassword) {
+    console.error('Fatal: APP_PASSWORD must be set when NODE_ENV=production.');
+    process.exit(1);
+  }
 }
 
 assertProductionSecrets();

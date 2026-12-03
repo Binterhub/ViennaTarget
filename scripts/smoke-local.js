@@ -66,6 +66,10 @@ async function main() {
     body: JSON.stringify({ password: 'wrong-password' }),
   });
   if (badLogin.status !== 401) fail(`bad login expected 401, got ${badLogin.status}`);
+  const badBody = await badLogin.json().catch(() => ({}));
+  if (JSON.stringify(badBody).includes('wrong-password') || JSON.stringify(badBody).includes(password)) {
+    fail('login error response leaked a password');
+  }
   ok('bad password rejected');
 
   const goodLogin = await fetch(`${base}/api/login`, {
@@ -74,13 +78,23 @@ async function main() {
     body: JSON.stringify({ password }),
   });
   if (!goodLogin.ok) fail(`good login HTTP ${goodLogin.status}`);
+  const goodBody = await goodLogin.json().catch(() => ({}));
+  if (goodBody.password != null || JSON.stringify(goodBody).includes(password)) {
+    fail('login success response leaked a password');
+  }
   const setCookie = goodLogin.headers.getSetCookie?.() || [];
+  const rawSetCookie =
+    setCookie.length > 0
+      ? setCookie.join('\n')
+      : goodLogin.headers.get('set-cookie') || '';
+  if (!/neotarget_session=/i.test(rawSetCookie)) fail('login missing session cookie');
+  if (!/HttpOnly/i.test(rawSetCookie)) fail('session cookie missing HttpOnly');
+  if (!/SameSite=Lax/i.test(rawSetCookie)) fail('session cookie missing SameSite=Lax');
   const cookieHeader =
     setCookie.length > 0
       ? setCookie.map((c) => c.split(';')[0]).join('; ')
-      : (goodLogin.headers.get('set-cookie') || '').split(',').map((c) => c.split(';')[0].trim()).join('; ');
-  if (!cookieHeader.includes('neotarget_session=')) fail('login missing session cookie');
-  ok('login sets session cookie');
+      : rawSetCookie.split(',').map((c) => c.split(';')[0].trim()).join('; ');
+  ok('login sets HttpOnly session cookie (no password in body)');
 
   const appPage = await fetch(`${base}/`, { headers: { Cookie: cookieHeader }, redirect: 'manual' });
   if (appPage.status !== 200) fail(`authenticated GET / expected 200, got ${appPage.status}`);
@@ -108,7 +122,7 @@ async function main() {
   });
   if (markenPage.status !== 200) fail(`authenticated GET /marken.html expected 200, got ${markenPage.status}`);
   const markenHtml = await markenPage.text();
-  if (!markenHtml.includes('Brand Name') || !markenHtml.includes('marken.js')) {
+  if (!markenHtml.includes('marken-table') || !markenHtml.includes('marken.js') || !markenHtml.includes('data-sort="score"')) {
     fail('marken page missing brand table or script');
   }
   ok('authenticated /marken.html shell');

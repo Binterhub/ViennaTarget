@@ -40,9 +40,11 @@ const apiLimiter = rateLimit({
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  // Count every attempt (success or fail) so stuffing still burns budget.
+  skipSuccessfulRequests: false,
   message: {
     success: false,
     error: 'Zu viele Anmeldeversuche. Bitte später erneut versuchen.',
@@ -79,6 +81,7 @@ app.get('/api/session', (req, res) => {
 });
 
 app.post('/api/login', loginLimiter, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   if (!config.appPassword) {
     return res.status(503).json({
       success: false,
@@ -86,6 +89,7 @@ app.post('/api/login', loginLimiter, (req, res) => {
     });
   }
 
+  // Never log req.body / password. Compare only server-side against env.
   const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
   if (!verifyPassword(password)) {
     return res.status(401).json({
@@ -94,12 +98,14 @@ app.post('/api/login', loginLimiter, (req, res) => {
     });
   }
 
-  res.setHeader('Set-Cookie', createSessionCookie());
+  res.setHeader('Set-Cookie', createSessionCookie(req));
+  // Response must not echo the password or any credential material.
   return res.json({ success: true });
 });
 
 app.post('/api/logout', (req, res) => {
-  res.setHeader('Set-Cookie', clearSessionCookie());
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Set-Cookie', clearSessionCookie(req));
   res.json({ success: true });
 });
 
