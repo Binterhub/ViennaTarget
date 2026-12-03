@@ -32,6 +32,7 @@ const state = {
   page: 1,
   pageSize: 50,
   loading: false,
+  openEvoid: null,
 };
 
 const el = {
@@ -64,6 +65,15 @@ const el = {
   pageNext: document.getElementById('page-next'),
   pageInfo: document.getElementById('page-info'),
   btnLogout: document.getElementById('btn-logout'),
+  doctorDetail: document.getElementById('doctor-detail'),
+  doctorDetailTitle: document.getElementById('doctor-detail-title'),
+  doctorDetailSub: document.getElementById('doctor-detail-sub'),
+  doctorDetailSpecialties: document.getElementById('doctor-detail-specialties'),
+  doctorDetailPhotoWrap: document.getElementById('doctor-detail-photo-wrap'),
+  doctorDetailPhoto: document.getElementById('doctor-detail-photo'),
+  doctorDetailAge: document.getElementById('doctor-detail-age'),
+  doctorDetailFields: document.getElementById('doctor-detail-fields'),
+  doctorDetailClose: document.getElementById('doctor-detail-close'),
   productFocusButtons: () =>
     Array.from(document.querySelectorAll('[data-product-focus]')),
 };
@@ -381,16 +391,14 @@ function setProductFocus(focusId) {
   applyFilters();
 }
 
-function snapshotDoctor(doc) {
-  return {
-    evoid: doctorKey(doc),
-    title: text(doc.title).trim(),
-    firstname: text(doc.firstname).trim(),
-    lastname: text(doc.lastname).trim(),
-    specialization: text(doc.specialization).trim(),
-    additionalspecialization: text(doc.additionalspecialization).trim(),
-    city: text(doc.city).trim(),
-  };
+function findDoctorByEvoid(evoid) {
+  const key = text(evoid).trim();
+  if (!key) return null;
+  return (
+    state.filtered.find((d) => doctorKey(d) === key) ||
+    state.doctors.find((d) => doctorKey(d) === key) ||
+    null
+  );
 }
 
 function doctorByEvoid(evoid) {
@@ -469,6 +477,21 @@ function pageSlice() {
   return state.filtered.slice(start, start + state.pageSize);
 }
 
+function metaBits(doc) {
+  const bits = [];
+  const title = text(doc.title).trim();
+  const first = text(doc.firstname).trim();
+  const haupt = text(doc.specialization).trim();
+  const zusatz = text(doc.additionalspecialization).trim();
+  const city = text(doc.city).trim();
+  if (title) bits.push(`<span class="fav-meta-item" title="Titel">${escapeHtml(title)}</span>`);
+  if (first) bits.push(`<span class="fav-meta-item" title="Vorname">${escapeHtml(first)}</span>`);
+  if (haupt) bits.push(`<span class="fav-meta-item" title="Hauptfach">${escapeHtml(haupt)}</span>`);
+  if (zusatz) bits.push(`<span class="fav-meta-item" title="Zusatzfach">${escapeHtml(zusatz)}</span>`);
+  if (city) bits.push(`<span class="fav-meta-item" title="Ort">${escapeHtml(city)}</span>`);
+  return bits.join('<span class="fav-meta-sep">·</span>');
+}
+
 function renderTable() {
   if (!el.tbody) return;
   const group = activeGroup();
@@ -491,24 +514,26 @@ function renderTable() {
           ? 'Gespeicherte Ärzte noch nicht im geladenen Corpus — bitte warten oder Fokus wechseln.'
           : `Gruppe „${group.name}“ ist noch leer. Markieren Sie Ärzte und speichern Sie.`
         : 'Keine Einträge für Filter / Fokus / Gruppe.';
-    el.tbody.innerHTML = `<tr><td colspan="8" class="empty">${escapeHtml(emptyMsg)}</td></tr>`;
+    el.tbody.innerHTML = `<tr><td colspan="3" class="empty">${escapeHtml(emptyMsg)}</td></tr>`;
   } else {
+    const openKey = text(state.openEvoid);
     el.tbody.innerHTML = slice
       .map((doc) => {
         const key = doctorKey(doc);
         const checked = state.checked.has(key);
         const inGroup = groupSet.has(key);
+        const openClass = openKey && key === openKey ? ' is-open' : '';
         const removeBtn = inGroup
           ? `<button type="button" class="btn btn-secondary btn-compact btn-remove-fav" data-remove-evoid="${escapeHtml(key)}" title="Aus Gruppe entfernen">Entfernen</button>`
           : '<span class="fav-not-in-group">–</span>';
-        return `<tr class="doctor-row${inGroup ? ' is-in-group' : ''}" data-evoid="${escapeHtml(key)}">
+        const lastname = escapeHtml(text(doc.lastname).trim() || '–');
+        const meta = metaBits(doc);
+        return `<tr class="doctor-row${inGroup ? ' is-in-group' : ''}${openClass}" tabindex="0" data-evoid="${escapeHtml(key)}" title="Details anzeigen">
           <td class="col-check"><input type="checkbox" class="fav-check" data-evoid="${escapeHtml(key)}" ${checked ? 'checked' : ''} aria-label="Favorit markieren" /></td>
-          <td>${escapeHtml(doc.title)}</td>
-          <td>${escapeHtml(doc.firstname)}</td>
-          <td><strong>${escapeHtml(doc.lastname)}</strong></td>
-          <td>${escapeHtml(doc.specialization)}</td>
-          <td>${escapeHtml(doc.additionalspecialization)}</td>
-          <td>${escapeHtml(doc.city)}</td>
+          <td class="col-person cell-lastname">
+            <button type="button" class="lastname-link fav-lastname" data-open-doctor="${escapeHtml(key)}">${lastname}</button>
+            <div class="fav-meta">${meta || '<span class="fav-meta-item">–</span>'}</div>
+          </td>
           <td class="col-remove">${removeBtn}</td>
         </tr>`;
       })
@@ -538,6 +563,242 @@ function renderTable() {
       th.classList.toggle('is-sorted', active);
     });
   }
+}
+
+function setDetailLayoutOpen(open) {
+  document.body.classList.toggle('detail-open', Boolean(open));
+}
+
+function markOpenDoctorRow() {
+  if (!el.tbody) return;
+  const openKey = text(state.openEvoid);
+  el.tbody.querySelectorAll('tr.doctor-row').forEach((row) => {
+    row.classList.toggle('is-open', Boolean(openKey) && row.getAttribute('data-evoid') === openKey);
+  });
+}
+
+function birthYearFromDoc(doc) {
+  const raw = text(doc && doc.birthyear).trim();
+  if (!raw) return null;
+  const year = Number.parseInt(raw, 10);
+  const current = new Date().getFullYear();
+  if (!Number.isFinite(year) || year < 1900 || year > current) return null;
+  return year;
+}
+
+function ageFromBirthYear(doc) {
+  const year = birthYearFromDoc(doc);
+  if (year == null) return null;
+  const age = new Date().getFullYear() - year;
+  if (age < 0 || age > 120) return null;
+  return age;
+}
+
+function syncDetailPhotoWrap(photoVisible) {
+  if (!el.doctorDetailPhotoWrap) return;
+  el.doctorDetailPhotoWrap.hidden = !photoVisible;
+  if (photoVisible) el.doctorDetailPhotoWrap.removeAttribute('hidden');
+  else el.doctorDetailPhotoWrap.setAttribute('hidden', '');
+}
+
+function closeDoctorDetail() {
+  if (!el.doctorDetail) return;
+  el.doctorDetail.hidden = true;
+  state.openEvoid = null;
+  setDetailLayoutOpen(false);
+  markOpenDoctorRow();
+}
+
+async function fetchRelatedBatch(evoids) {
+  const res = await fetch('/api/doctors/related', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ evoids }),
+  });
+  if (res.status === 401) {
+    window.location.href = '/login';
+    return [];
+  }
+  if (!res.ok) return [];
+  const data = await res.json();
+  if (!data || data.success === false) return [];
+  return Array.isArray(data.doctors) ? data.doctors : [];
+}
+
+async function refreshDoctorRelated(doc) {
+  const key = doctorKey(doc);
+  if (!key) return doc;
+  try {
+    const rows = await fetchRelatedBatch([key]);
+    const row = rows.find((r) => doctorKey(r) === key);
+    if (row) {
+      [
+        'orcid',
+        'openalexid',
+        'homepage',
+        'linkedin',
+        'researchgate',
+        'facebook',
+        'x',
+        'hindex',
+        'externalphoto',
+        'workstation',
+        'birthyear',
+        'brands',
+      ].forEach((field) => {
+        if (row[field] != null && row[field] !== '') doc[field] = row[field];
+      });
+      // Keep list copy in sync for re-open.
+      const idx = state.doctors.findIndex((d) => doctorKey(d) === key);
+      if (idx >= 0) state.doctors[idx] = { ...state.doctors[idx], ...doc };
+    }
+  } catch {
+    // keep existing doc
+  }
+  return doc;
+}
+
+function openDoctorDetail(doc) {
+  if (!el.doctorDetail || !doc) return;
+  const run = async () => {
+    const wasHidden = el.doctorDetail.hidden;
+    await refreshDoctorRelated(doc);
+
+    const academicTitle = text(doc.title).trim();
+    const givenName = text(doc.firstname).trim();
+    const familyName = text(doc.lastname).trim();
+    const personName = [givenName, familyName].filter(Boolean).join(' ');
+    const displayName = [academicTitle, personName].filter(Boolean).join(' ') || 'Person';
+
+    if (el.doctorDetailTitle) {
+      el.doctorDetailTitle.replaceChildren();
+      if (academicTitle && personName) {
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'doctor-detail-academic-title';
+        titleSpan.textContent = academicTitle;
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'doctor-detail-person-name';
+        nameSpan.textContent = personName;
+        el.doctorDetailTitle.append(titleSpan, document.createTextNode(' '), nameSpan);
+      } else {
+        el.doctorDetailTitle.textContent = displayName;
+      }
+    }
+
+    const city = text(doc.city).trim();
+    if (el.doctorDetailSub) {
+      el.doctorDetailSub.textContent = city;
+      el.doctorDetailSub.hidden = !city;
+    }
+    if (el.doctorDetailSpecialties) {
+      const haupt = text(doc.specialization).trim();
+      const zusatz = text(doc.additionalspecialization).trim();
+      const specialtyLines = [];
+      if (haupt) {
+        specialtyLines.push(
+          `<p class="doctor-detail-specialty" title="Hauptfach">${escapeHtml(haupt)}</p>`
+        );
+      }
+      if (zusatz) {
+        specialtyLines.push(
+          `<p class="doctor-detail-specialty" title="Additivfach">${escapeHtml(zusatz)}</p>`
+        );
+      }
+      el.doctorDetailSpecialties.innerHTML = specialtyLines.join('');
+      el.doctorDetailSpecialties.hidden = specialtyLines.length === 0;
+    }
+
+    const photoUrl = text(doc.externalphoto).trim();
+    let photoVisible = false;
+    if (photoUrl && el.doctorDetailPhoto) {
+      el.doctorDetailPhoto.hidden = false;
+      photoVisible = true;
+      el.doctorDetailPhoto.href = photoUrl;
+      el.doctorDetailPhoto.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="Foto von ${escapeHtml(displayName)}" loading="lazy" referrerpolicy="no-referrer" />`;
+      const img = el.doctorDetailPhoto.querySelector('img');
+      if (img) {
+        const hideBrokenPhoto = () => {
+          el.doctorDetailPhoto.hidden = true;
+          el.doctorDetailPhoto.removeAttribute('href');
+          el.doctorDetailPhoto.innerHTML = '';
+          syncDetailPhotoWrap(false);
+        };
+        img.addEventListener('error', hideBrokenPhoto, { once: true });
+        if (img.complete && img.naturalWidth === 0) hideBrokenPhoto();
+      }
+    } else if (el.doctorDetailPhoto) {
+      el.doctorDetailPhoto.hidden = true;
+      el.doctorDetailPhoto.removeAttribute('href');
+      el.doctorDetailPhoto.innerHTML = '';
+    }
+
+    const birthYear = birthYearFromDoc(doc);
+    const ageYears = ageFromBirthYear(doc);
+    if (el.doctorDetailAge) {
+      if (ageYears != null && birthYear != null) {
+        const yearTip = `Geburtsjahr: ${birthYear}`;
+        el.doctorDetailAge.hidden = false;
+        el.doctorDetailAge.removeAttribute('hidden');
+        el.doctorDetailAge.textContent = String(ageYears);
+        el.doctorDetailAge.setAttribute('aria-label', `Alter ${ageYears} Jahre, ${yearTip}`);
+        el.doctorDetailAge.classList.add('has-source-tip');
+        el.doctorDetailAge.setAttribute('data-tip', yearTip);
+        el.doctorDetailAge.removeAttribute('title');
+      } else {
+        el.doctorDetailAge.hidden = true;
+        el.doctorDetailAge.setAttribute('hidden', '');
+        el.doctorDetailAge.textContent = '';
+        el.doctorDetailAge.classList.remove('has-source-tip');
+        el.doctorDetailAge.removeAttribute('aria-label');
+        el.doctorDetailAge.removeAttribute('data-tip');
+        el.doctorDetailAge.removeAttribute('title');
+      }
+    }
+    syncDetailPhotoWrap(photoVisible);
+
+    const rows = [];
+    const pushField = (label, value) => {
+      const display = text(value).trim();
+      if (!display) return;
+      rows.push(`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(display)}</dd></div>`);
+    };
+    pushField('EVO-ID', doc.evoid);
+    pushField('DIENSTORT', doc.workstation);
+    pushField('h-Index', doc.hindex);
+    const linkFields = [
+      ['ORCID', doc.orcid],
+      ['OpenAlex', doc.openalexid],
+      ['Homepage', doc.homepage],
+      ['LinkedIn', doc.linkedin],
+      ['ResearchGate', doc.researchgate],
+    ];
+    for (const [label, value] of linkFields) {
+      const href = text(value).trim();
+      if (!href) continue;
+      const safe = /^https?:\/\//i.test(href) ? href : '';
+      if (safe) {
+        rows.push(
+          `<div><dt>${escapeHtml(label)}</dt><dd><a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${escapeHtml(href)}</a></dd></div>`
+        );
+      } else {
+        pushField(label, href);
+      }
+    }
+
+    if (el.doctorDetailFields) {
+      el.doctorDetailFields.innerHTML =
+        rows.join('') ||
+        '<div><dt>–</dt><dd class="doctor-detail-empty">Keine Felder</dd></div>';
+    }
+
+    state.openEvoid = doctorKey(doc);
+    el.doctorDetail.hidden = false;
+    setDetailLayoutOpen(true);
+    markOpenDoctorRow();
+    if (wasHidden && el.doctorDetailClose) el.doctorDetailClose.focus();
+  };
+  run();
 }
 
 function createGroup() {
@@ -682,7 +943,8 @@ async function loadPage() {
   setLoading(true, 'Ärztedaten werden geladen…', 'Corpus');
   try {
     const doctors = await fetchDoctors();
-    state.doctors = doctors.map((d) => snapshotDoctor(d));
+    // Keep full doctor rows so the detail pane matches the main Ärzte list.
+    state.doctors = Array.isArray(doctors) ? doctors : [];
     setLoading(false);
     applyFilters();
     const g = state.groups.length
@@ -844,15 +1106,46 @@ function bindEvents() {
       renderTable();
     });
     el.tbody.addEventListener('click', (event) => {
-      const btn =
-        event.target && event.target.closest
-          ? event.target.closest('button.btn-remove-fav')
-          : null;
-      if (!btn) return;
+      const target = event.target;
+      if (!target || !target.closest) return;
+      if (target.closest('input.fav-check') || target.closest('.col-check')) return;
+      const removeBtn = target.closest('button.btn-remove-fav');
+      if (removeBtn) {
+        event.preventDefault();
+        event.stopPropagation();
+        removeDoctorFromGroup(removeBtn.getAttribute('data-remove-evoid'));
+        return;
+      }
+      const openBtn = target.closest('[data-open-doctor]');
+      const row = target.closest('tr.doctor-row');
+      const key =
+        (openBtn && openBtn.getAttribute('data-open-doctor')) ||
+        (row && row.getAttribute('data-evoid')) ||
+        '';
+      if (!key) return;
       event.preventDefault();
-      removeDoctorFromGroup(btn.getAttribute('data-remove-evoid'));
+      const doc = findDoctorByEvoid(key);
+      if (doc) openDoctorDetail(doc);
+    });
+    el.tbody.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const row =
+        event.target && event.target.closest
+          ? event.target.closest('tr.doctor-row')
+          : null;
+      if (!row) return;
+      event.preventDefault();
+      const doc = findDoctorByEvoid(row.getAttribute('data-evoid'));
+      if (doc) openDoctorDetail(doc);
     });
   }
+
+  if (el.doctorDetailClose) {
+    el.doctorDetailClose.addEventListener('click', () => closeDoctorDetail());
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state.openEvoid) closeDoctorDetail();
+  });
 
   if (el.btnLogout) {
     el.btnLogout.addEventListener('click', async () => {
