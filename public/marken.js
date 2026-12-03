@@ -27,6 +27,7 @@ const state = {
   sortKey: 'score',
   sortDir: 'desc',
   loading: false,
+  openEvoid: null,
 };
 
 const el = {
@@ -42,6 +43,15 @@ const el = {
   btnLogout: document.getElementById('btn-logout'),
   btnEnvarsusFilter: document.getElementById('btn-envarsus-filter'),
   btnEnvarsusMarken: document.getElementById('btn-envarsus-marken'),
+  doctorDetail: document.getElementById('doctor-detail'),
+  doctorDetailTitle: document.getElementById('doctor-detail-title'),
+  doctorDetailSub: document.getElementById('doctor-detail-sub'),
+  doctorDetailSpecialties: document.getElementById('doctor-detail-specialties'),
+  doctorDetailPhotoWrap: document.getElementById('doctor-detail-photo-wrap'),
+  doctorDetailPhoto: document.getElementById('doctor-detail-photo'),
+  doctorDetailAge: document.getElementById('doctor-detail-age'),
+  doctorDetailFields: document.getElementById('doctor-detail-fields'),
+  doctorDetailClose: document.getElementById('doctor-detail-close'),
   productFocusButtons: () =>
     Array.from(document.querySelectorAll('[data-product-focus]')),
   envarsusButtons: () =>
@@ -151,6 +161,7 @@ function setProductFocus(focusId, { refilter = true } = {}) {
   }
   syncProductFocusUi();
   if (refilter) {
+    closeDoctorDetail();
     applyDefaultBrandFilter();
     renderTable();
   } else {
@@ -372,6 +383,249 @@ function updateSortHeaders() {
   });
 }
 
+function findDoctorByEvoid(evoid) {
+  const key = text(evoid).trim();
+  if (!key) return null;
+  return state.doctors.find((d) => doctorKey(d) === key) || null;
+}
+
+function setDetailLayoutOpen(open) {
+  document.body.classList.toggle('detail-open', Boolean(open));
+}
+
+function markOpenDoctorRow() {
+  if (!el.tbody) return;
+  const openKey = text(state.openEvoid);
+  el.tbody.querySelectorAll('tr.doctor-row').forEach((row) => {
+    row.classList.toggle('is-open', Boolean(openKey) && row.getAttribute('data-evoid') === openKey);
+  });
+}
+
+function birthYearFromDoc(doc) {
+  const raw = text(doc && doc.birthyear).trim();
+  if (!raw) return null;
+  const year = Number.parseInt(raw, 10);
+  const current = new Date().getFullYear();
+  if (!Number.isFinite(year) || year < 1900 || year > current) return null;
+  return year;
+}
+
+function ageFromBirthYear(doc) {
+  const year = birthYearFromDoc(doc);
+  if (year == null) return null;
+  const age = new Date().getFullYear() - year;
+  if (age < 0 || age > 120) return null;
+  return age;
+}
+
+function syncDetailPhotoWrap(photoVisible) {
+  if (!el.doctorDetailPhotoWrap) return;
+  el.doctorDetailPhotoWrap.hidden = !photoVisible;
+  if (photoVisible) el.doctorDetailPhotoWrap.removeAttribute('hidden');
+  else el.doctorDetailPhotoWrap.setAttribute('hidden', '');
+}
+
+function renderBrandsBlock(doc) {
+  const brands = normalizeBrandEntries(doc && doc.brands)
+    .slice()
+    .sort((a, b) => b.score - a.score || compareDe(a.brandname, b.brandname));
+  if (!brands.length) return '';
+  const lines = brands
+    .map((b) => {
+      const name = escapeHtml(b.brandname || '–');
+      const ingredient = escapeHtml(b.activeingredient || '–');
+      const score = escapeHtml(String(b.score));
+      return `<li class="detail-brand-item"><span class="detail-brand-name">${name}</span><span class="detail-brand-sep"> · </span><span class="detail-brand-ingredient">${ingredient}</span><span class="detail-brand-sep"> · </span><span class="detail-brand-score">Score ${score}</span></li>`;
+    })
+    .join('');
+  return `<div class="detail-brands-block"><h3 class="detail-brands-title">Marken</h3><ul class="detail-brands-list">${lines}</ul></div>`;
+}
+
+function closeDoctorDetail() {
+  if (!el.doctorDetail) return;
+  el.doctorDetail.hidden = true;
+  state.openEvoid = null;
+  setDetailLayoutOpen(false);
+  markOpenDoctorRow();
+}
+
+async function refreshDoctorRelated(doc) {
+  const key = doctorKey(doc);
+  if (!key) return doc;
+  try {
+    const rows = await fetchRelatedBatch([key]);
+    const row = rows.find((r) => doctorKey(r) === key);
+    if (row) {
+      doc.brands = normalizeBrandEntries(row.brands);
+      // Keep other useful related fields for the detail body.
+      [
+        'orcid',
+        'openalexid',
+        'homepage',
+        'linkedin',
+        'researchgate',
+        'facebook',
+        'x',
+        'hindex',
+        'externalphoto',
+        'workstation',
+      ].forEach((field) => {
+        if (row[field] != null && row[field] !== '') doc[field] = row[field];
+      });
+    }
+  } catch {
+    // keep existing doc
+  }
+  return doc;
+}
+
+function openDoctorDetail(doc) {
+  if (!el.doctorDetail || !doc) return;
+  const run = async () => {
+    const wasHidden = el.doctorDetail.hidden;
+    await refreshDoctorRelated(doc);
+
+    const academicTitle = text(doc.title).trim();
+    const givenName = text(doc.firstname).trim();
+    const familyName = text(doc.lastname).trim();
+    const personName = [givenName, familyName].filter(Boolean).join(' ');
+    const displayName = [academicTitle, personName].filter(Boolean).join(' ') || 'Person';
+
+    if (el.doctorDetailTitle) {
+      el.doctorDetailTitle.replaceChildren();
+      if (academicTitle && personName) {
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'doctor-detail-academic-title';
+        titleSpan.textContent = academicTitle;
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'doctor-detail-person-name';
+        nameSpan.textContent = personName;
+        el.doctorDetailTitle.append(titleSpan, document.createTextNode(' '), nameSpan);
+      } else {
+        el.doctorDetailTitle.textContent = displayName;
+      }
+    }
+
+    const city = text(doc.city).trim();
+    if (el.doctorDetailSub) {
+      el.doctorDetailSub.textContent = city;
+      el.doctorDetailSub.hidden = !city;
+    }
+    if (el.doctorDetailSpecialties) {
+      const haupt = text(doc.specialization).trim();
+      const zusatz = text(doc.additionalspecialization).trim();
+      const specialtyLines = [];
+      if (haupt) {
+        specialtyLines.push(
+          `<p class="doctor-detail-specialty" title="Hauptfach">${escapeHtml(haupt)}</p>`
+        );
+      }
+      if (zusatz) {
+        specialtyLines.push(
+          `<p class="doctor-detail-specialty" title="Additivfach">${escapeHtml(zusatz)}</p>`
+        );
+      }
+      el.doctorDetailSpecialties.innerHTML = specialtyLines.join('');
+      el.doctorDetailSpecialties.hidden = specialtyLines.length === 0;
+    }
+
+    const photoUrl = text(doc.externalphoto).trim();
+    let photoVisible = false;
+    if (photoUrl && el.doctorDetailPhoto) {
+      el.doctorDetailPhoto.hidden = false;
+      photoVisible = true;
+      el.doctorDetailPhoto.href = photoUrl;
+      el.doctorDetailPhoto.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="Foto von ${escapeHtml(displayName)}" loading="lazy" referrerpolicy="no-referrer" />`;
+      const img = el.doctorDetailPhoto.querySelector('img');
+      if (img) {
+        const hideBrokenPhoto = () => {
+          el.doctorDetailPhoto.hidden = true;
+          el.doctorDetailPhoto.removeAttribute('href');
+          el.doctorDetailPhoto.innerHTML = '';
+          syncDetailPhotoWrap(false);
+        };
+        img.addEventListener('error', hideBrokenPhoto, { once: true });
+        if (img.complete && img.naturalWidth === 0) hideBrokenPhoto();
+      }
+    } else if (el.doctorDetailPhoto) {
+      el.doctorDetailPhoto.hidden = true;
+      el.doctorDetailPhoto.removeAttribute('href');
+      el.doctorDetailPhoto.innerHTML = '';
+    }
+
+    const birthYear = birthYearFromDoc(doc);
+    const ageYears = ageFromBirthYear(doc);
+    if (el.doctorDetailAge) {
+      if (ageYears != null && birthYear != null) {
+        const yearTip = `Geburtsjahr: ${birthYear}`;
+        el.doctorDetailAge.hidden = false;
+        el.doctorDetailAge.removeAttribute('hidden');
+        el.doctorDetailAge.textContent = String(ageYears);
+        el.doctorDetailAge.setAttribute('aria-label', `Alter ${ageYears} Jahre, ${yearTip}`);
+        el.doctorDetailAge.classList.add('has-source-tip');
+        el.doctorDetailAge.setAttribute('data-tip', yearTip);
+        el.doctorDetailAge.removeAttribute('title');
+      } else {
+        el.doctorDetailAge.hidden = true;
+        el.doctorDetailAge.setAttribute('hidden', '');
+        el.doctorDetailAge.textContent = '';
+        el.doctorDetailAge.classList.remove('has-source-tip');
+        el.doctorDetailAge.removeAttribute('aria-label');
+        el.doctorDetailAge.removeAttribute('data-tip');
+        el.doctorDetailAge.removeAttribute('title');
+      }
+    }
+    syncDetailPhotoWrap(photoVisible);
+
+    const rows = [];
+    const pushField = (label, value) => {
+      const display = text(value).trim();
+      if (!display) return;
+      rows.push(
+        `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(display)}</dd></div>`
+      );
+    };
+    pushField('EVO-ID', doc.evoid);
+    pushField('DIENSTORT', doc.workstation);
+    pushField('h-Index', doc.hindex);
+    const linkFields = [
+      ['ORCID', doc.orcid],
+      ['OpenAlex', doc.openalexid],
+      ['Homepage', doc.homepage],
+      ['LinkedIn', doc.linkedin],
+      ['ResearchGate', doc.researchgate],
+    ];
+    for (const [label, value] of linkFields) {
+      const href = text(value).trim();
+      if (!href) continue;
+      const safe = /^https?:\/\//i.test(href) ? href : '';
+      if (safe) {
+        rows.push(
+          `<div><dt>${escapeHtml(label)}</dt><dd><a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer">${escapeHtml(href)}</a></dd></div>`
+        );
+      } else {
+        pushField(label, href);
+      }
+    }
+
+    const brandsBlock = renderBrandsBlock(doc);
+    if (brandsBlock) rows.push(brandsBlock);
+
+    if (el.doctorDetailFields) {
+      el.doctorDetailFields.innerHTML =
+        rows.join('') ||
+        '<div><dt>–</dt><dd class="doctor-detail-empty">Keine Felder</dd></div>';
+    }
+
+    state.openEvoid = doctorKey(doc);
+    el.doctorDetail.hidden = false;
+    setDetailLayoutOpen(true);
+    markOpenDoctorRow();
+    if (wasHidden && el.doctorDetailClose) el.doctorDetailClose.focus();
+  };
+  run();
+}
+
 function renderTable() {
   buildRows();
   updateSortHeaders();
@@ -387,23 +641,23 @@ function renderTable() {
   if (!el.tbody) return;
   if (!state.rows.length) {
     el.tbody.innerHTML =
-      '<tr><td colspan="9" class="empty">Keine Marken-Scores für den aktuellen Fokus/Filter.</td></tr>';
+      '<tr><td colspan="7" class="empty">Keine Marken-Scores für den aktuellen Fokus/Filter.</td></tr>';
     return;
   }
+  const openKey = text(state.openEvoid);
   el.tbody.innerHTML = state.rows
-    .map(
-      (r) => `<tr>
+    .map((r) => {
+      const openClass = openKey && r.evoid === openKey ? ' is-open' : '';
+      return `<tr class="doctor-row${openClass}" tabindex="0" data-evoid="${escapeHtml(r.evoid)}" title="Details anzeigen">
         <td>${escapeHtml(r.title || '–')}</td>
         <td>${escapeHtml(r.firstname || '–')}</td>
         <td>${escapeHtml(r.lastname || '–')}</td>
         <td>${escapeHtml(r.city || '–')}</td>
-        <td>${escapeHtml(r.specialization || '–')}</td>
-        <td>${escapeHtml(r.additionalspecialization || '–')}</td>
-        <td>${escapeHtml(r.brandname || '–')}</td>
-        <td>${escapeHtml(r.activeingredient || '–')}</td>
+        <td class="cell-spec">${escapeHtml(r.specialization || '–')}</td>
+        <td class="cell-spec">${escapeHtml(r.additionalspecialization || '–')}</td>
         <td class="cell-score">${escapeHtml(String(r.score))}</td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join('');
 }
 
@@ -560,6 +814,34 @@ function bindEvents() {
       });
     });
   }
+
+  if (el.tbody) {
+    el.tbody.addEventListener('click', (event) => {
+      const row = event.target && event.target.closest
+        ? event.target.closest('tr.doctor-row')
+        : null;
+      if (!row) return;
+      const doc = findDoctorByEvoid(row.getAttribute('data-evoid'));
+      if (doc) openDoctorDetail(doc);
+    });
+    el.tbody.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const row = event.target && event.target.closest
+        ? event.target.closest('tr.doctor-row')
+        : null;
+      if (!row) return;
+      event.preventDefault();
+      const doc = findDoctorByEvoid(row.getAttribute('data-evoid'));
+      if (doc) openDoctorDetail(doc);
+    });
+  }
+
+  if (el.doctorDetailClose) {
+    el.doctorDetailClose.addEventListener('click', () => closeDoctorDetail());
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state.openEvoid) closeDoctorDetail();
+  });
 
   if (el.btnLogout) {
     el.btnLogout.addEventListener('click', async () => {

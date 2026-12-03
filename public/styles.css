@@ -1944,6 +1944,17 @@ td.empty {
   font-variant-numeric: tabular-nums;
 }
 
+.marken-table td.cell-spec {
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: var(--muted);
+  max-width: 14rem;
+}
+
+.marken-table tr.doctor-row {
+  cursor: pointer;
+}
+
 .header-link.is-current {
   text-decoration: underline;
   text-underline-offset: 0.18em;
