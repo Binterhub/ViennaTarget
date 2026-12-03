@@ -323,6 +323,12 @@ app.get(['/marken', '/marken.html'], requireAuth, (_req, res) => {
   res.sendFile(path.join(publicDir, 'marken.html'));
 });
 
+// Favoriten placeholder (after login)
+app.get(['/favoriten', '/favoriten.html'], requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.sendFile(path.join(publicDir, 'favoriten.html'));
+});
+
 // Protect app shell + authenticated static assets
 app.get('/', requireAuth, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
