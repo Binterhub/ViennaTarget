@@ -18,6 +18,8 @@
 
   const PAGE_SIZE = 25;
   const PAGER_THRESHOLD = 100;
+  /** Show spinner only if the section is still waiting after this delay. */
+  const WAIT_SPINNER_MS = 3000;
 
   const Detail = window.NeoTargetDoctorDetail;
   if (!Detail) {
@@ -34,6 +36,8 @@
     mediaPages: 1,
     pubRequestId: 0,
     mediaRequestId: 0,
+    pubWaitTimer: null,
+    mediaWaitTimer: null,
     openEvoid: null,
     doctorsByEvoid: new Map(),
     doctorsPromise: null,
@@ -45,10 +49,12 @@
     window: document.getElementById('news-window'),
     logout: document.getElementById('btn-logout'),
     pubStatus: document.getElementById('news-pub-status'),
+    pubWait: document.getElementById('news-pub-wait'),
     pubList: document.getElementById('news-pub-list'),
     pubPager: document.getElementById('news-pub-pager'),
     pubEmpty: document.getElementById('news-pub-empty'),
     mediaStatus: document.getElementById('news-media-status'),
+    mediaWait: document.getElementById('news-media-wait'),
     mediaList: document.getElementById('news-media-list'),
     mediaPager: document.getElementById('news-media-pager'),
     mediaEmpty: document.getElementById('news-media-empty'),
@@ -272,6 +278,35 @@
     node.classList.toggle('is-error', Boolean(error));
   }
 
+  function clearWaitSpinner(which) {
+    if (which === 'pub') {
+      if (state.pubWaitTimer) {
+        clearTimeout(state.pubWaitTimer);
+        state.pubWaitTimer = null;
+      }
+      if (el.pubWait) el.pubWait.hidden = true;
+      return;
+    }
+    if (state.mediaWaitTimer) {
+      clearTimeout(state.mediaWaitTimer);
+      state.mediaWaitTimer = null;
+    }
+    if (el.mediaWait) el.mediaWait.hidden = true;
+  }
+
+  function armWaitSpinner(which, reqId) {
+    clearWaitSpinner(which);
+    const waitEl = which === 'pub' ? el.pubWait : el.mediaWait;
+    if (!waitEl) return;
+    const timerKey = which === 'pub' ? 'pubWaitTimer' : 'mediaWaitTimer';
+    const idKey = which === 'pub' ? 'pubRequestId' : 'mediaRequestId';
+    state[timerKey] = setTimeout(() => {
+      state[timerKey] = null;
+      if (state[idKey] !== reqId) return;
+      waitEl.hidden = false;
+    }, WAIT_SPINNER_MS);
+  }
+
   function renderFeedItems(listEl, items, { secondaryKey = 'journal' } = {}) {
     if (!listEl) return;
     if (!items.length) {
@@ -331,6 +366,7 @@
     }
     if (el.pubPager) el.pubPager.hidden = true;
     setStatus(el.pubStatus, 'PubMed-Einträge werden geladen…');
+    armWaitSpinner('pub', reqId);
 
     try {
       const qs = new URLSearchParams({
@@ -345,6 +381,7 @@
       });
       if (reqId !== state.pubRequestId) return;
       if (res.status === 401) {
+        clearWaitSpinner('pub');
         window.location.href = '/login';
         return;
       }
@@ -364,6 +401,7 @@
       }
 
       const items = Array.isArray(data.items) ? data.items : [];
+      clearWaitSpinner('pub');
       setStatus(el.pubStatus, '');
       if (!state.pubTotal) {
         if (el.pubEmpty) el.pubEmpty.hidden = false;
@@ -380,6 +418,7 @@
       syncUrl();
     } catch (err) {
       if (reqId !== state.pubRequestId) return;
+      clearWaitSpinner('pub');
       setStatus(el.pubStatus, err.message || 'Publikationen konnten nicht geladen werden.', {
         error: true,
       });
@@ -398,6 +437,7 @@
     }
     if (el.mediaPager) el.mediaPager.hidden = true;
     setStatus(el.mediaStatus, 'Medienpräsenz wird geladen…');
+    armWaitSpinner('media', reqId);
 
     try {
       const qs = new URLSearchParams({
@@ -412,6 +452,7 @@
       });
       if (reqId !== state.mediaRequestId) return;
       if (res.status === 401) {
+        clearWaitSpinner('media');
         window.location.href = '/login';
         return;
       }
@@ -426,6 +467,7 @@
       state.mediaPage = Number(data.page) || 1;
 
       const items = Array.isArray(data.items) ? data.items : [];
+      clearWaitSpinner('media');
       setStatus(el.mediaStatus, '');
       if (!state.mediaTotal) {
         if (el.mediaEmpty) el.mediaEmpty.hidden = false;
@@ -442,6 +484,7 @@
       syncUrl();
     } catch (err) {
       if (reqId !== state.mediaRequestId) return;
+      clearWaitSpinner('media');
       setStatus(el.mediaStatus, err.message || 'Medienpräsenz konnte nicht geladen werden.', {
         error: true,
       });

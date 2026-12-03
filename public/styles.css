@@ -2873,6 +2873,27 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
   color: var(--danger);
 }
 
+.news-wait {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin: -0.15rem 0 0.85rem;
+  min-height: 1.15rem;
+}
+
+.news-wait[hidden] {
+  display: none !important;
+}
+
+.news-wait-spinner {
+  width: 1.05rem;
+  height: 1.05rem;
+  border: 2px solid #c9dedc;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+
 .news-pub-list {
   margin: 0;
   padding: 0;

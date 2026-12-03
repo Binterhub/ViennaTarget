@@ -12,9 +12,9 @@
     />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
-    <link rel="stylesheet" href="/styles.css?v=news-13" />
-    <script src="/doctor-detail.js?v=news-13" defer></script>
-    <script src="/news.js?v=news-13" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=news-14" />
+    <script src="/doctor-detail.js?v=news-14" defer></script>
+    <script src="/news.js?v=news-14" defer></script>
   </head>
   <body class="news-page">
     <header class="site-header">
@@ -98,6 +98,9 @@
             </h2>
           </div>
           <p class="news-status" id="news-pub-status" aria-live="polite">PubMed-Einträge werden geladen…</p>
+          <div class="news-wait" id="news-pub-wait" hidden>
+            <span class="news-wait-spinner" role="status" aria-label="Wird geladen"></span>
+          </div>
           <ol class="news-pub-list" id="news-pub-list" hidden></ol>
           <nav class="news-pager" id="news-pub-pager" hidden aria-label="Seiten"></nav>
           <div class="news-empty" id="news-pub-empty" hidden>
@@ -113,6 +116,9 @@
             <h2 class="news-section-title">Medienpräsenz</h2>
           </div>
           <p class="news-status" id="news-media-status" aria-live="polite">Medienpräsenz wird geladen…</p>
+          <div class="news-wait" id="news-media-wait" hidden>
+            <span class="news-wait-spinner" role="status" aria-label="Wird geladen"></span>
+          </div>
           <ol class="news-pub-list" id="news-media-list" hidden></ol>
           <nav class="news-pager" id="news-media-pager" hidden aria-label="Medienpräsenz Seiten"></nav>
           <div class="news-empty" id="news-media-empty" hidden>
