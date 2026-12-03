@@ -75,6 +75,25 @@ function pubmedHref(item) {
   return id ? `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(id)}/` : '';
 }
 
+/** Decode common HTML entities from upstream PubMed titles (e.g. &#xa0;). */
+function decodeHtmlEntities(value) {
+  return String(value == null ? '' : value)
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+    })
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+    })
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&nbsp;/g, '\u00a0');
+}
+
 /**
  * Doctors in the live Fokus corpus that already carry an ORCID.
  * @param {object[]} doctors
@@ -125,8 +144,8 @@ function collectPublicationItems(doctorsWithOrcid, relatedRows) {
       }
       byPubId.set(id, {
         pubMedID: id,
-        title: String(p.title || p.Title || '').trim(),
-        journal: String(p.journalFull || p.journal || '').trim(),
+        title: decodeHtmlEntities(String(p.title || p.Title || '').trim()),
+        journal: decodeHtmlEntities(String(p.journalFull || p.journal || '').trim()),
         datePublished: String(p.datePublished || p.DatePublished || '').trim(),
         dateMs,
         url: href,
