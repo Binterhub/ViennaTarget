@@ -2829,7 +2829,7 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
 .news-section-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.35rem 1rem;
   margin-bottom: 0.55rem;
@@ -2841,6 +2841,19 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
   font-size: 1.35rem;
   font-weight: 700;
   color: var(--accent-deep);
+}
+
+.news-section-title--pubmed {
+  line-height: 0;
+}
+
+.news-section-pubmed-logo {
+  display: block;
+  height: 2.35rem;
+  width: auto;
+  max-width: min(15rem, 85%);
+  object-fit: contain;
+  object-position: left center;
 }
 
 .news-section-meta {
