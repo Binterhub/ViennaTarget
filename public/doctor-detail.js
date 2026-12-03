@@ -10,7 +10,7 @@
 
   // Bump with asset ?v= so a hard reload never reuses a poisoned in-memory map
   // from an older doctor-detail.js that cached 429/empty as "no FWF".
-  const FFF_CACHE_GEN = 'fwf-restore-2';
+  const FFF_CACHE_GEN = 'fwf-marken-1';
 
   const moduleState = {
     openEvoid: null,
@@ -125,6 +125,8 @@ const DETAIL_OMITTED_KEY_SET = new Set(
 
 /** Initial visible items for YouTube / Medienpräsenz / PubMed (and WKO); rest via „weitere“. */
 const RELATED_PREVIEW_LIMIT = 3;
+/** Initial visible FWF grant lines on person detail; rest via „mehr …“. */
+const FFF_PREVIEW_LIMIT = 3;
 
 function sourceTipText(sourceLabel) {
   return `Quelle: ${sourceLabel}`;
@@ -595,12 +597,14 @@ function renderWeitereButton(moreCount, className) {
 function expandCollapsedList(btn) {
   if (!btn) return;
   const root =
+    btn.closest('.detail-fff-block') ||
     btn.closest('.detail-related-source') ||
     btn.closest('.pubs-preview-panel') ||
     btn.parentElement;
   if (!root) return;
   root.querySelectorAll('.is-extra[hidden]').forEach((node) => {
     node.hidden = false;
+    node.removeAttribute('hidden');
     node.classList.remove('is-extra');
   });
   btn.remove();
@@ -904,16 +908,17 @@ function formatFffAmount(amount) {
 }
 
 /**
- * FFF block below Profile: compact grant lines.
+ * FFF block below Profile: compact grant lines (Ärzte + Marken shared detail).
  * Line 1: FWF (dark blue) · title
  * Line 2: Bewilligungssumme {n} € (when present)
  * Line 3: external-link icon
+ * At most FFF_PREVIEW_LIMIT visible; rest behind „mehr …“.
  */
 function renderFffBlock(projects) {
   const list = (projects || []).filter((p) => p && p.url);
   if (!list.length) return '';
   const lines = list
-    .map((p) => {
+    .map((p, index) => {
       const amount = formatFffAmount(p.amount);
       const title = text(p.title).trim();
       const tip = [title, p.program, amount || '', p.grantDoi || p.grantId]
@@ -928,10 +933,17 @@ function renderFffBlock(projects) {
       const amountRow = amount
         ? `<span class="detail-fff-amount">${escapeHtml(amount)}</span>`
         : '';
-      return `<a class="detail-fff-line" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tip || 'Quelle öffnen')}">${titleRow}${amountRow}${externalIcon}<span class="detail-social-sr"> (öffnet Quelle)</span></a>`;
+      const extra = index >= FFF_PREVIEW_LIMIT;
+      const extraClass = extra ? ' is-extra' : '';
+      const hiddenAttr = extra ? ' hidden' : '';
+      return `<a class="detail-fff-line${extraClass}"${hiddenAttr} href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tip || 'Quelle öffnen')}">${titleRow}${amountRow}${externalIcon}<span class="detail-social-sr"> (öffnet Quelle)</span></a>`;
     })
     .join('');
-  return `<div class="detail-fff-block"><div class="detail-fff-list">${lines}</div></div>`;
+  const more = Math.max(0, list.length - FFF_PREVIEW_LIMIT);
+  const moreHtml = more
+    ? `<button type="button" class="detail-fff-more" data-expand-list aria-expanded="false">mehr …</button>`
+    : '';
+  return `<div class="detail-fff-block"><div class="detail-fff-list">${lines}</div>${moreHtml}</div>`;
 }
 
 /** Profile icon order: ORCID → OpenAlex (+ Awards) → others. */

@@ -2257,6 +2257,7 @@ td.empty {
 }
 
 .detail-related-more,
+.detail-fff-more,
 .pubs-preview-more {
   display: inline-block;
   margin: 0.35rem 0 0;
@@ -2274,6 +2275,8 @@ td.empty {
 
 .detail-related-more:hover,
 .detail-related-more:focus-visible,
+.detail-fff-more:hover,
+.detail-fff-more:focus-visible,
 .pubs-preview-more:hover,
 .pubs-preview-more:focus-visible {
   text-decoration: underline;

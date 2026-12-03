@@ -81,8 +81,9 @@ if (!Detail) {
   throw new Error('NeoTargetDoctorDetail missing — load /doctor-detail.js before marken.js');
 }
 
-function openDoctorDetail(doc) {
-  return Detail.open(doc);
+async function openDoctorDetail(doc) {
+  // Shared NeoTargetDoctorDetail — same FWF block as Ärzte (force refetch on open).
+  await Detail.open(doc);
 }
 function closeDoctorDetail() {
   return Detail.close();
