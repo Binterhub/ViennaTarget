@@ -38,6 +38,36 @@ const apiLimiter = rateLimit({
   },
 });
 
+/** FWF presence filter resolves many ORCIDs; keep above the shared API budget. */
+const fffLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 400,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Zu viele FWF-Abfragen. Bitte kurz warten und erneut versuchen.',
+  },
+});
+
+/** ORCID → FWF projects (short TTL) so filter sweeps do not re-hit Open API. */
+const fffCache = new Map();
+const FFF_CACHE_TTL_MS = 30 * 60 * 1000;
+
+function getCachedFff(orcid) {
+  const entry = fffCache.get(orcid);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    fffCache.delete(orcid);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCachedFff(orcid, value) {
+  fffCache.set(orcid, { value, expiresAt: Date.now() + FFF_CACHE_TTL_MS });
+}
+
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -149,7 +179,7 @@ async function loadDoctors(_opts = {}) {
  * FFF / FWF Forschungsradar lookup by ORCID (server proxy — token never reaches the browser).
  * GET /api/fff?orcid=0000-0001-5387-6602
  */
-app.get('/api/fff', apiLimiter, requireAuth, async (req, res) => {
+app.get('/api/fff', fffLimiter, requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   const orcid = normalizeOrcid(req.query && req.query.orcid);
   if (!orcid) {
@@ -161,8 +191,20 @@ app.get('/api/fff', apiLimiter, requireAuth, async (req, res) => {
       error: 'ORCID fehlt oder ist ungültig.',
     });
   }
+  const cached = getCachedFff(orcid);
+  if (cached) {
+    return res.json({
+      success: true,
+      orcid: cached.orcid,
+      projects: cached.projects,
+      total: cached.total,
+      error: null,
+      cached: true,
+    });
+  }
   try {
     const data = await findProjectsByOrcid(orcid);
+    setCachedFff(orcid, data);
     return res.json({
       success: true,
       orcid: data.orcid,

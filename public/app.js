@@ -1239,7 +1239,11 @@ function bindEvents() {
     // FWF presence needs ORCID→Forschungsradar lookup (cached after first resolve).
     if (getSelectedPresenceFilters().includes('fwf')) {
       showBanner('FWF-Förderungen werden geprüft…', 'loading');
-      await ensureFffPresenceForDoctors(state.doctors);
+      // Scope to current product focus to cut ORCID volume (shared API budget).
+      const candidates = state.focusOnly
+        ? state.doctors.filter((d) => matchesActiveProductFocus(d))
+        : state.doctors;
+      await ensureFffPresenceForDoctors(candidates);
       showBanner('');
     }
     refreshView();

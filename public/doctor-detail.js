@@ -339,16 +339,25 @@ async function fetchFffProjects(orcid) {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     });
+    // Do not cache transport / rate-limit failures as "no FWF" — that poisoned
+    // person detail + the FWF presence filter after a large ORCID sweep.
+    if (res.status === 429 || res.status >= 500) return [];
     if (!res.ok) {
+      // 400 invalid ORCID / 503 not configured → treat as no projects for this key.
       moduleState.fffByOrcid.set(orcid, []);
       return [];
     }
     const data = await res.json();
+    if (!data || data.success === false) {
+      // Upstream error payload without HTTP failure — do not lock in empty.
+      if (data && data.error) return [];
+      moduleState.fffByOrcid.set(orcid, []);
+      return [];
+    }
     const projects = Array.isArray(data.projects) ? data.projects : [];
     moduleState.fffByOrcid.set(orcid, projects);
     return projects;
   } catch {
-    moduleState.fffByOrcid.set(orcid, []);
     return [];
   }
 }

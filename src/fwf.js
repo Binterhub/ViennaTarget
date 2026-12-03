@@ -82,7 +82,7 @@ async function findProjectsByOrcid(orcidRaw) {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      // High limit: one person can lead many FWF projects; we return all matches.
+      // Prefer phrase query; fall back to bare ORCID if Meilisearch phrase matching is empty.
       body: JSON.stringify({ q: `"${orcid}"`, limit: 100 }),
       signal: controller.signal,
     });
@@ -91,12 +91,29 @@ async function findProjectsByOrcid(orcidRaw) {
       err.status = res.status;
       throw err;
     }
-    const data = await res.json();
-    const hits = Array.isArray(data.hits) ? data.hits : [];
+    let data = await res.json();
+    let hits = Array.isArray(data.hits) ? data.hits : [];
+    if (!hits.length) {
+      const fallback = await fetch(`${FWF_OPEN_API_BASE}/indexes/projects/search`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.fwfOpenApiToken}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ q: orcid, limit: 100 }),
+        signal: controller.signal,
+      });
+      if (fallback.ok) {
+        data = await fallback.json();
+        hits = Array.isArray(data.hits) ? data.hits : [];
+      }
+    }
     const seen = new Set();
     const projects = [];
     for (const hit of hits) {
       const p = mapProjectHit(hit);
+      // Always require exact PI ORCID match (bare q is noisy).
       if (!p.url || p.principalInvestigator.orcid !== orcid) continue;
       const key = p.grantDoi || p.id;
       if (!key || seen.has(key)) continue;
