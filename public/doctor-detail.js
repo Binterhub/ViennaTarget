@@ -421,24 +421,9 @@ function brandsForDoctor(doc) {
   return normalizeBrandEntries(doc && doc.brands);
 }
 
-/**
- * Detail section: brandname · activeingredient · Score n (highest first).
- * Fits related/FFF block styling — no cards.
- */
-function renderBrandsBlock(doc) {
-  const brands = brandsForDoctor(doc)
-    .slice()
-    .sort((a, b) => b.score - a.score || compareDe(a.brandname, b.brandname));
-  if (!brands.length) return '';
-  const lines = brands
-    .map((b) => {
-      const name = escapeHtml(b.brandname || '–');
-      const ingredient = escapeHtml(b.activeingredient || '–');
-      const score = escapeHtml(String(b.score));
-      return `<li class="detail-brand-item"><span class="detail-brand-name">${name}</span><span class="detail-brand-sep"> · </span><span class="detail-brand-ingredient">${ingredient}</span><span class="detail-brand-sep"> · </span><span class="detail-brand-score">Score ${score}</span></li>`;
-    })
-    .join('');
-  return `<div class="detail-brands-block"><h3 class="detail-brands-title">Marken</h3><ul class="detail-brands-list">${lines}</ul></div>`;
+/** Person detail never shows Marken / brand scores (use /marken ranking instead). */
+function renderBrandsBlock(_doc) {
+  return '';
 }
 
 function mergeBrandsOntoDoctor(evoid, brands) {
@@ -1631,9 +1616,7 @@ async function openDoctorDetail(doc) {
   }
   // FFF sits below Profile (and the photo/header above) as its own readable block with amounts.
   if (fffBlock) rows.push(fffBlock);
-  // Brands from includeRelatedData (brandname / activeingredient / score).
-  const brandsBlock = renderBrandsBlock(doc);
-  if (brandsBlock) rows.push(brandsBlock);
+  // Marken / brand scores intentionally omitted from person detail.
   // YouTube / WKO / Medienpräsenz — PubMed uses the dedicated publications pane.
   const relatedBlock = renderRelatedBlock(evoidKey);
   if (relatedBlock) rows.push(relatedBlock);
