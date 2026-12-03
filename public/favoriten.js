@@ -289,7 +289,9 @@ function selectGroup(groupId, { refilter = true, showMembers = true } = {}) {
   state.page = 1;
   closeDoctorDetail();
   const group = activeGroup();
-  if (el.groupName) el.groupName.value = group ? group.name : '';
+  if (el.groupName && document.activeElement !== el.groupName) {
+    el.groupName.value = group ? group.name : '';
+  }
 
   // Tile / select → always members of that group (never dump full A–Z).
   if (showMembers && group) {
@@ -342,10 +344,14 @@ function syncGroupControls() {
   if (el.groupMeta) {
     if (!group) {
       el.groupMeta.textContent =
-        'Keine Gruppe ausgewählt. Legen Sie eine Gruppe an oder wählen Sie eine vorhandene.';
+        'Keine Gruppe ausgewählt — Kacheln oben anklicken oder unten eine Gruppe anlegen.';
     } else {
       el.groupMeta.textContent = `Aktiv: „${group.name}“ · ${group.evoids.length} gespeicherte Ärzte · zuletzt ${formatWhen(group.updatedAt)}`;
     }
+  }
+  // Never wipe an in-progress group name while the corpus finishes loading.
+  if (el.groupName && !hasGroup && document.activeElement !== el.groupName && !text(el.groupName.value).trim()) {
+    // leave empty; do not force-clear user draft when focused or non-empty
   }
 }
 
