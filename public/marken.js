@@ -468,6 +468,30 @@ function formatScoreWhole(score) {
   return String(Math.round(n));
 }
 
+/** Traffic-light tiers: green ≥1000, yellow 100–999, light blue-gray <100. */
+function scoreTier(score) {
+  const n = Number(score);
+  if (!Number.isFinite(n)) return 'unknown';
+  if (n >= 1000) return 'high';
+  if (n >= 100) return 'medium';
+  return 'low';
+}
+
+function scoreTierLabel(tier) {
+  if (tier === 'high') return 'hoch · mehr Potenzial';
+  if (tier === 'medium') return 'mittel';
+  if (tier === 'low') return 'niedrig · weniger Potenzial';
+  return 'Score unbekannt';
+}
+
+function renderScoreSignal(score) {
+  const whole = formatScoreWhole(score);
+  const tier = scoreTier(score);
+  const label = scoreTierLabel(tier);
+  const tip = escapeHtml(`${whole} · ${label}`);
+  return `<span class="score-signal score-signal--${tier} has-source-tip" data-tip="${tip}" title="${tip}" role="img" aria-label="Score ${tip}"></span>`;
+}
+
 function stampExportFilename() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
@@ -540,7 +564,7 @@ function renderTable() {
         <td class="cell-specialty">${escapeHtml(r.specialization || '')}</td>
         <td class="cell-specialty">${escapeHtml(r.additionalspecialization || '')}</td>
         <td class="cell-city">${escapeHtml(r.city || '')}</td>
-        <td class="cell-score">${escapeHtml(formatScoreWhole(r.score))}</td>
+        <td class="cell-score">${renderScoreSignal(r.score)}</td>
       </tr>`;
     })
     .join('');
