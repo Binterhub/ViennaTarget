@@ -508,36 +508,6 @@ async function ensureRelatedForEvoids(evoids, { force = false } = {}) {
   }
 }
 
-/** Keep PubMed badge in the icon row in sync when related pubs arrive. */
-function syncPubmedBadgeInOpenDetail(evoid, count) {
-  if (!el.doctorDetailFields) return;
-  const key = text(evoid).trim();
-  const badgeHtml = renderPubmedBadge(key, count);
-  const existingBadge = el.doctorDetailFields.querySelector('.detail-pubmed-badge');
-  if (!badgeHtml) {
-    if (existingBadge) existingBadge.remove();
-    const icons = el.doctorDetailFields.querySelector('.detail-social-icons');
-    if (icons && !icons.children.length) {
-      const socials = el.doctorDetailFields.querySelector('.detail-socials');
-      if (socials) socials.remove();
-    }
-    return;
-  }
-  if (existingBadge) {
-    existingBadge.outerHTML = badgeHtml;
-    return;
-  }
-  let icons = el.doctorDetailFields.querySelector('.detail-social-icons');
-  if (!icons) {
-    const socialsHtml = `<div class="detail-socials"><div class="detail-social-list"><div class="detail-social-icons">${badgeHtml}</div></div></div>`;
-    const metaRow = el.doctorDetailFields.querySelector('.detail-profile-meta-row');
-    if (metaRow) metaRow.insertAdjacentHTML('beforebegin', socialsHtml);
-    else el.doctorDetailFields.insertAdjacentHTML('afterbegin', socialsHtml);
-    return;
-  }
-  icons.insertAdjacentHTML('beforeend', badgeHtml);
-}
-
 /** Patch left-aligned pubs + h-Index row after related-data arrives. */
 function syncPubsLinkInOpenDetail(evoid) {
   if (!el.doctorDetailFields || !moduleState.openEvoid) return;
@@ -546,7 +516,8 @@ function syncPubsLinkInOpenDetail(evoid) {
   const doc = typeof callbacks.findDoctor === 'function' ? callbacks.findDoctor(key) : null;
   const count = pubmedItemsForEvoid(key).length;
   const hi = doc ? hindexNumber(doc) : null;
-  syncPubmedBadgeInOpenDetail(key, count);
+  // Drop legacy icon-row PubMed badge if any leftover markup remains.
+  el.doctorDetailFields.querySelectorAll('.detail-pubmed-badge').forEach((node) => node.remove());
   const meta = renderProfileMeta(key, count, hi);
   const html = meta ? `<div class="detail-profile-meta-row">${meta}</div>` : '';
   const existing = el.doctorDetailFields.querySelector('.detail-profile-meta-row');
@@ -800,15 +771,6 @@ function renderPubmedLogoImg({ className = 'detail-pubmed-logo', width = 720, he
   return `<img class="${escapeHtml(className)}" src="/assets/pubmed-logo.png" alt="" width="${width}" height="${height}" decoding="async" aria-hidden="true" />`;
 }
 
-/** Square PubMed badge in the profile icon row (opens publications pane). */
-function renderPubmedBadge(evoid, count) {
-  if (!count) return '';
-  const key = escapeHtml(text(evoid));
-  const label = `${count} Publikationen`;
-  const tip = 'Quelle: PubMed';
-  return `<button type="button" class="detail-pubmed-badge has-source-tip" data-open-pubs="${key}" title="${tip}" data-tip="${tip}" aria-label="${escapeHtml(label)} öffnen">${renderPubmedLogoImg({ className: 'detail-pubmed-badge-img' })}<span class="detail-social-sr">PubMed</span></button>`;
-}
-
 function renderPubsLink(evoid, count) {
   if (!count) return '';
   const label = `${count} Publikationen`;
@@ -844,7 +806,7 @@ function closePubsPreview() {
   if (!el.pubsPreview) return;
   el.pubsPreview.hidden = true;
   setPubsPreviewLayoutOpen(false);
-  document.querySelectorAll('.detail-pubs-link.is-active, .detail-pubmed-badge.is-active').forEach((node) => {
+  document.querySelectorAll('.detail-pubs-link.is-active').forEach((node) => {
     node.classList.remove('is-active');
   });
 }
@@ -892,7 +854,7 @@ function openPubsPreview(evoid) {
 
   el.pubsPreview.hidden = false;
   setPubsPreviewLayoutOpen(true);
-  document.querySelectorAll('.detail-pubs-link, .detail-pubmed-badge').forEach((node) => {
+  document.querySelectorAll('.detail-pubs-link').forEach((node) => {
     node.classList.toggle('is-active', node.getAttribute('data-open-pubs') === key);
   });
 }
@@ -1590,7 +1552,7 @@ async function openDoctorDetail(doc) {
   const evoidKey = doctorKey(doc);
   const pubmedCount = pubmedItemsForEvoid(evoidKey).length;
   const profileMeta = renderProfileMeta(evoidKey, pubmedCount, hindexNumber(doc));
-  if (socialLinks.length || isSv || pubmedCount > 0) {
+  if (socialLinks.length || isSv) {
     const ordered = sortSocialLinksForProfile(socialLinks);
     const openAlexHasAwards = resolvedOpenAlexHasAwards(doc);
     const icons = [
@@ -1601,7 +1563,6 @@ async function openDoctorDetail(doc) {
         })
       ),
       ...(isSv ? [renderSvProfileBadge(doc)] : []),
-      ...(pubmedCount > 0 ? [renderPubmedBadge(evoidKey, pubmedCount)] : []),
     ].join('');
     const iconsHtml = icons
       ? `<div class="detail-social-icons">${icons}</div>`
