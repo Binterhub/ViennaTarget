@@ -10,8 +10,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css?v=favoriten-2" />
-    <script src="/favoriten.js?v=favoriten-2" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=favoriten-3" />
+    <script src="/favoriten.js?v=favoriten-3" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -65,19 +65,15 @@
 
     <main class="container">
       <div id="banner" class="banner" hidden></div>
-      <div id="loading-panel" class="loading-panel" hidden>
-        <div class="loading-card" role="status" aria-live="polite">
-          <div class="loading-spinner" aria-hidden="true"></div>
-          <p class="loading-title" id="loading-title">Ärztedaten werden geladen…</p>
-          <p class="loading-copy">Favoriten nutzen denselben Fokus-Corpus wie die Ärzte-Liste.</p>
-          <p class="loading-elapsed" id="loading-elapsed">Fortschritt: –</p>
-        </div>
-      </div>
 
       <section class="favoriten-groups" aria-label="Favoriten-Gruppen">
         <div class="filters-heading">
           <h2 class="section-title">★ Favoriten</h2>
           <p class="focus-note" id="focus-note">Aktiv: <strong>Fokus: Tacrolimus</strong></p>
+        </div>
+
+        <div id="favoriten-group-list" class="favoriten-group-list" aria-live="polite">
+          <p class="favoriten-group-empty">Gespeicherte Gruppen werden geladen…</p>
         </div>
 
         <div class="favoriten-toolbar">
@@ -114,6 +110,15 @@
         </div>
         <p id="favoriten-group-meta" class="favoriten-group-meta">Keine Gruppe ausgewählt.</p>
       </section>
+
+      <div id="loading-panel" class="loading-panel loading-panel--inline" hidden>
+        <div class="loading-card" role="status" aria-live="polite">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <p class="loading-title" id="loading-title">Ärztedaten werden geladen…</p>
+          <p class="loading-copy">Favoriten nutzen denselben Fokus-Corpus wie die Ärzte-Liste.</p>
+          <p class="loading-elapsed" id="loading-elapsed">Fortschritt: –</p>
+        </div>
+      </div>
 
       <section class="filters filters-compact" aria-label="Filter">
         <form id="favoriten-filter-form" class="filter-form" autocomplete="off">

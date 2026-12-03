@@ -1,6 +1,7 @@
 'use strict';
 
 const STORAGE_KEY = 'neotarget-favoriten-v1';
+const ACTIVE_GROUP_KEY = 'neotarget-favoriten-active-v1';
 const PAGE_SIZES = [25, 50, 100];
 
 const PRODUCT_FOCI = {
@@ -40,6 +41,7 @@ const el = {
   loadingTitle: document.getElementById('loading-title'),
   loadingElapsed: document.getElementById('loading-elapsed'),
   groupSelect: document.getElementById('favoriten-group-select'),
+  groupList: document.getElementById('favoriten-group-list'),
   groupName: document.getElementById('favoriten-group-name'),
   groupMeta: document.getElementById('favoriten-group-meta'),
   btnCreate: document.getElementById('btn-group-create'),
@@ -113,10 +115,28 @@ function showBanner(message, { error = false } = {}) {
 
 function setLoading(on, title, progress) {
   state.loading = Boolean(on);
+  // Keep Favoriten groups visible: loading is inline under results, not a full-page veil.
+  document.body.classList.toggle('favoriten-loading', Boolean(on));
   if (!el.loadingPanel) return;
   el.loadingPanel.hidden = !state.loading;
+  el.loadingPanel.classList.add('loading-panel--inline');
   if (el.loadingTitle && title) el.loadingTitle.textContent = title;
   if (el.loadingElapsed) el.loadingElapsed.textContent = progress || 'Fortschritt: –';
+}
+
+function normalizeStoredGroup(g) {
+  if (!g || typeof g !== 'object') return null;
+  const id = text(g.id).trim();
+  const name = text(g.name).trim();
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    evoids: Array.isArray(g.evoids)
+      ? [...new Set(g.evoids.map((x) => text(x).trim()).filter(Boolean))]
+      : [],
+    updatedAt: text(g.updatedAt) || new Date().toISOString(),
+  };
 }
 
 function loadGroups() {
@@ -124,20 +144,26 @@ function loadGroups() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.groups)) return [];
-    return parsed.groups
-      .filter((g) => g && typeof g === 'object' && text(g.id) && text(g.name))
-      .map((g) => ({
-        id: text(g.id),
-        name: text(g.name).trim(),
-        evoids: Array.isArray(g.evoids)
-          ? [...new Set(g.evoids.map((id) => text(id).trim()).filter(Boolean))]
-          : [],
-        updatedAt: text(g.updatedAt) || new Date().toISOString(),
-      }));
+    // Accept { groups: [...] } (canonical) or a bare array.
+    const list = Array.isArray(parsed)
+      ? parsed
+      : parsed && Array.isArray(parsed.groups)
+        ? parsed.groups
+        : [];
+    return list.map(normalizeStoredGroup).filter(Boolean);
   } catch {
     return [];
   }
+}
+
+function loadActiveGroupId(groups) {
+  try {
+    const saved = text(localStorage.getItem(ACTIVE_GROUP_KEY)).trim();
+    if (saved && groups.some((g) => g.id === saved)) return saved;
+  } catch {
+    // ignore
+  }
+  return groups.length === 1 ? groups[0].id : '';
 }
 
 function persistGroups() {
@@ -150,6 +176,11 @@ function persistGroups() {
         updatedAt: new Date().toISOString(),
       })
     );
+    if (state.activeGroupId) {
+      localStorage.setItem(ACTIVE_GROUP_KEY, state.activeGroupId);
+    } else {
+      localStorage.removeItem(ACTIVE_GROUP_KEY);
+    }
   } catch {
     showBanner('Favoriten konnten nicht gespeichert werden (localStorage).', {
       error: true,
@@ -157,21 +188,57 @@ function persistGroups() {
   }
 }
 
+/** Paint saved groups from localStorage before any async doctor fetch. */
+function hydrateGroupsFromStorage() {
+  state.groups = loadGroups();
+  state.activeGroupId = loadActiveGroupId(state.groups);
+  syncGroupSelect();
+  renderGroupList();
+  syncGroupControls();
+}
+
 function activeGroup() {
   return state.groups.find((g) => g.id === state.activeGroupId) || null;
+}
+
+function sortedGroups() {
+  return state.groups.slice().sort((a, b) => compareDe(a.name, b.name));
+}
+
+function renderGroupList() {
+  if (!el.groupList) return;
+  const groups = sortedGroups();
+  if (!groups.length) {
+    el.groupList.innerHTML =
+      '<p class="favoriten-group-empty">Noch keine gespeicherten Gruppen. Legen Sie unten eine an.</p>';
+    return;
+  }
+  el.groupList.innerHTML = `<ul class="favoriten-group-cards">${groups
+    .map((g) => {
+      const active = g.id === state.activeGroupId;
+      return `<li>
+        <button
+          type="button"
+          class="favoriten-group-card${active ? ' is-active' : ''}"
+          data-group-id="${escapeHtml(g.id)}"
+          aria-pressed="${active ? 'true' : 'false'}"
+        >
+          <span class="favoriten-group-card-name">${escapeHtml(g.name)}</span>
+          <span class="favoriten-group-card-meta">${g.evoids.length} Ärzte · ${escapeHtml(formatWhen(g.updatedAt))}</span>
+        </button>
+      </li>`;
+    })
+    .join('')}</ul>`;
 }
 
 function syncGroupSelect() {
   if (!el.groupSelect) return;
   const current = state.activeGroupId;
   const options = ['<option value="">— Gruppe wählen —</option>'].concat(
-    state.groups
-      .slice()
-      .sort((a, b) => compareDe(a.name, b.name))
-      .map(
-        (g) =>
-          `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${g.evoids.length})</option>`
-      )
+    sortedGroups().map(
+      (g) =>
+        `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${g.evoids.length})</option>`
+    )
   );
   el.groupSelect.innerHTML = options.join('');
   if (current && state.groups.some((g) => g.id === current)) {
@@ -181,7 +248,23 @@ function syncGroupSelect() {
     el.groupSelect.value = '';
     state.activeGroupId = '';
   }
+  renderGroupList();
   syncGroupControls();
+}
+
+function selectGroup(groupId, { refilter = true } = {}) {
+  state.activeGroupId = text(groupId).trim();
+  state.checked.clear();
+  const group = activeGroup();
+  if (el.groupName) el.groupName.value = group ? group.name : '';
+  try {
+    if (state.activeGroupId) localStorage.setItem(ACTIVE_GROUP_KEY, state.activeGroupId);
+    else localStorage.removeItem(ACTIVE_GROUP_KEY);
+  } catch {
+    // ignore
+  }
+  syncGroupSelect();
+  if (refilter) applyFilters();
 }
 
 function syncGroupControls() {
@@ -534,15 +617,23 @@ async function fetchDoctors() {
 
 async function loadPage() {
   showBanner('');
+  // Groups must paint from localStorage on first open, before corpus fetch.
+  hydrateGroupsFromStorage();
+  if (state.groups.length) {
+    showBanner(
+      `${state.groups.length} gespeicherte Gruppe(n) geladen. Ärztedaten folgen…`
+    );
+  }
   setLoading(true, 'Ärztedaten werden geladen…', 'Corpus');
   try {
-    state.groups = loadGroups();
-    syncGroupSelect();
     const doctors = await fetchDoctors();
     state.doctors = doctors.map((d) => snapshotDoctor(d));
     setLoading(false);
     applyFilters();
-    showBanner(`${state.doctors.length} HCPs geladen · Favoriten in localStorage.`);
+    const g = state.groups.length
+      ? ` · ${state.groups.length} Favoriten-Gruppe(n)`
+      : '';
+    showBanner(`${state.doctors.length} HCPs geladen${g}.`);
   } catch (err) {
     setLoading(false);
     state.doctors = [];
@@ -576,12 +667,18 @@ function bindEvents() {
 
   if (el.groupSelect) {
     el.groupSelect.addEventListener('change', () => {
-      state.activeGroupId = el.groupSelect.value || '';
-      state.checked.clear();
-      const group = activeGroup();
-      if (el.groupName) el.groupName.value = group ? group.name : '';
-      syncGroupControls();
-      applyFilters();
+      selectGroup(el.groupSelect.value || '');
+    });
+  }
+  if (el.groupList) {
+    el.groupList.addEventListener('click', (event) => {
+      const btn =
+        event.target && event.target.closest
+          ? event.target.closest('button.favoriten-group-card')
+          : null;
+      if (!btn || !el.groupList.contains(btn)) return;
+      event.preventDefault();
+      selectGroup(btn.getAttribute('data-group-id') || '');
     });
   }
 
@@ -713,4 +810,6 @@ function bindEvents() {
 }
 
 bindEvents();
+// Synchronous first paint of saved groups (localStorage), then async corpus.
+hydrateGroupsFromStorage();
 loadPage();

@@ -2258,6 +2258,84 @@ td.empty {
 }
 
 /* Favoriten groups (localStorage MVP) */
+.favoriten-group-list {
+  margin: 0 0 0.85rem;
+}
+
+.favoriten-group-empty {
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: #f7fbfa;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.favoriten-group-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.55rem;
+}
+
+.favoriten-group-card {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  box-shadow: 0 1px 2px rgba(21, 36, 40, 0.05);
+}
+
+.favoriten-group-card:hover {
+  border-color: #9fc4c1;
+  background: #f3f9f8;
+}
+
+.favoriten-group-card.is-active {
+  border-color: var(--accent);
+  background: #e7f2f0;
+  box-shadow: inset 0 0 0 1px rgba(10, 92, 90, 0.25);
+}
+
+.favoriten-group-card-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--accent-deep);
+  word-break: break-word;
+}
+
+.favoriten-group-card-meta {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+/* Doctors load without covering the Favoriten group cards */
+body.favoriten-loading .loading-panel.loading-panel--inline {
+  position: static;
+  inset: auto;
+  display: block;
+  padding: 0 0 0.85rem;
+  background: transparent;
+  backdrop-filter: none;
+  z-index: auto;
+}
+
+body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
+  width: min(36rem, 100%);
+  margin: 0 auto;
+  box-shadow: 0 4px 16px rgba(6, 61, 60, 0.1);
+}
+
 .favoriten-toolbar {
   display: flex;
   flex-wrap: wrap;
