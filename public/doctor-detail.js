@@ -8,6 +8,10 @@
   const PRODUKTINFO_FACHINFO_URL =
     'https://medikamente.basg.gv.at/documents/1-20927__DOTC_FACH_INFO.pdf';
 
+  // Bump with asset ?v= so a hard reload never reuses a poisoned in-memory map
+  // from an older doctor-detail.js that cached 429/empty as "no FWF".
+  const FFF_CACHE_GEN = 'fwf-restore-2';
+
   const moduleState = {
     openEvoid: null,
     relatedByEvoid: new Map(),
@@ -15,6 +19,7 @@
     relatedInflight: null,
     fffByOrcid: new Map(),
     fffInflight: null,
+    fffCacheGen: FFF_CACHE_GEN,
   };
 
   let el = {};
@@ -331,31 +336,52 @@ function doctorOrcid(doc) {
   return m ? m[1].toUpperCase() : '';
 }
 
-async function fetchFffProjects(orcid) {
+function fffCacheKey(orcid) {
+  return `${FFF_CACHE_GEN}::${orcid}`;
+}
+
+function resetFffClientCacheIfStale() {
+  if (moduleState.fffCacheGen === FFF_CACHE_GEN) return;
+  moduleState.fffByOrcid = new Map();
+  moduleState.fffCacheGen = FFF_CACHE_GEN;
+}
+
+/**
+ * @param {string} orcid
+ * @param {{ force?: boolean }} [opts] force=true skips client Map (person detail open).
+ */
+async function fetchFffProjects(orcid, opts = {}) {
   if (!orcid) return [];
-  if (moduleState.fffByOrcid.has(orcid)) return moduleState.fffByOrcid.get(orcid) || [];
+  resetFffClientCacheIfStale();
+  const key = fffCacheKey(orcid);
+  const force = !!(opts && opts.force);
+  if (force) moduleState.fffByOrcid.delete(key);
+  if (!force && moduleState.fffByOrcid.has(key)) {
+    return moduleState.fffByOrcid.get(key) || [];
+  }
   try {
     const res = await fetch(`/api/fff?orcid=${encodeURIComponent(orcid)}`, {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
+      cache: 'no-store',
     });
     // Do not cache transport / rate-limit failures as "no FWF" — that poisoned
     // person detail + the FWF presence filter after a large ORCID sweep.
     if (res.status === 429 || res.status >= 500) return [];
     if (!res.ok) {
       // 400 invalid ORCID / 503 not configured → treat as no projects for this key.
-      moduleState.fffByOrcid.set(orcid, []);
+      moduleState.fffByOrcid.set(key, []);
       return [];
     }
     const data = await res.json();
     if (!data || data.success === false) {
       // Upstream error payload without HTTP failure — do not lock in empty.
       if (data && data.error) return [];
-      moduleState.fffByOrcid.set(orcid, []);
+      moduleState.fffByOrcid.set(key, []);
       return [];
     }
     const projects = Array.isArray(data.projects) ? data.projects : [];
-    moduleState.fffByOrcid.set(orcid, projects);
+    moduleState.fffByOrcid.set(key, projects);
     return projects;
   } catch {
     return [];
@@ -364,9 +390,10 @@ async function fetchFffProjects(orcid) {
 
 /** Resolve FWF presence for all ORCIDs in the doctor set (cached; small concurrency). */
 async function ensureFffPresenceForDoctors(docs) {
+  resetFffClientCacheIfStale();
   const orcids = [
     ...new Set((docs || []).map((d) => doctorOrcid(d)).filter(Boolean)),
-  ].filter((orcid) => !moduleState.fffByOrcid.has(orcid));
+  ].filter((orcid) => !moduleState.fffByOrcid.has(fffCacheKey(orcid)));
   if (!orcids.length) return;
 
   const run = (async () => {
@@ -393,9 +420,10 @@ async function ensureFffPresenceForDoctors(docs) {
 }
 
 function doctorHasFwfFunding(doc) {
+  resetFffClientCacheIfStale();
   const orcid = doctorOrcid(doc);
   if (!orcid) return false;
-  const projects = moduleState.fffByOrcid.get(orcid);
+  const projects = moduleState.fffByOrcid.get(fffCacheKey(orcid));
   return Array.isArray(projects) && projects.length > 0;
 }
 
@@ -1365,8 +1393,9 @@ async function openDoctorDetail(doc) {
   await resolveOpenAlexAuthorId(doc);
   // Related data for this EvoID — force refresh so a failed page-batch cannot hide PubMed.
   await ensureRelatedForEvoids([doctorKey(doc)], { force: true });
-  // FFF / FWF Forschungsradar projects for this ORCID (server proxy).
-  const fffProjects = await fetchFffProjects(doctorOrcid(doc));
+  // FFF / FWF Forschungsradar — always re-fetch on detail open so a prior
+  // filter-sweep empty/429 cannot hide grants for this person.
+  const fffProjects = await fetchFffProjects(doctorOrcid(doc), { force: true });
   const fffBlock = renderFffBlock(fffProjects);
 
   const academicTitle = text(pickDoctorField(doc, ['title', 'Title']).value).trim();
