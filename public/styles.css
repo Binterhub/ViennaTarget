@@ -2691,3 +2691,133 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
   text-underline-offset: 0.15em;
 }
 
+
+/* —— News · Delta Trace —— */
+.news-main {
+  gap: 1.15rem;
+  padding-top: 1.35rem;
+}
+
+.news-hero {
+  margin: 0;
+  padding: 0.35rem 0 0.15rem;
+  border: 0;
+  background: transparent;
+}
+
+.news-kicker {
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.news-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(2.15rem, 4.2vw, 3.1rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  color: var(--accent-deep);
+}
+
+.news-lead {
+  margin: 0.55rem 0 0;
+  max-width: 36rem;
+  font-size: 1.02rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.news-range-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: var(--shadow);
+}
+
+.news-range-tab {
+  margin: 0;
+  padding: 0.42rem 0.78rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.news-range-tab:hover,
+.news-range-tab:focus-visible {
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+  outline: none;
+}
+
+.news-range-tab.is-active,
+.news-range-tab[aria-selected='true'] {
+  color: #f5fffe;
+  background: var(--accent);
+  border-color: var(--accent-deep);
+}
+
+.news-panel {
+  margin: 0;
+  padding: 1.1rem 1.15rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: var(--shadow);
+}
+
+.news-window {
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--accent-deep);
+  font-variant-numeric: tabular-nums;
+}
+
+.news-empty {
+  margin: 0;
+  padding: 1.35rem 0.25rem 0.55rem;
+  border-top: 1px solid var(--border);
+}
+
+.news-empty-title {
+  margin: 0 0 0.35rem;
+  font-family: var(--display);
+  font-size: 1.2rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.news-empty-copy {
+  margin: 0;
+  max-width: 34rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 720px) {
+  .news-range-tabs {
+    gap: 0.28rem;
+  }
+
+  .news-range-tab {
+    font-size: 0.78rem;
+    padding: 0.36rem 0.58rem;
+  }
+}

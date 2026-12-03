@@ -364,6 +364,17 @@ app.get(['/glossar', '/glossar.html'], requireAuth, (_req, res) => {
   res.sendFile(path.join(publicDir, 'glossar.html'));
 });
 
+// News · Delta Trace (after login)
+app.get(['/news', '/news.html'], requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.sendFile(path.join(publicDir, 'news.html'));
+});
+
+app.get('/news.js', requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.sendFile(path.join(publicDir, 'news.js'));
+});
+
 // Brand × doctor ranking table (after login)
 app.get(['/marken', '/marken.html'], requireAuth, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
