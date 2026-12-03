@@ -40,12 +40,12 @@ const el = {
   loadingTitle: document.getElementById('loading-title'),
   loadingElapsed: document.getElementById('loading-elapsed'),
   btnLogout: document.getElementById('btn-logout'),
-  btnTacrolimusFilter: document.getElementById('btn-tacrolimus-filter'),
-  btnTacrolimusMarken: document.getElementById('btn-tacrolimus-marken'),
+  btnEnvarsusFilter: document.getElementById('btn-envarsus-filter'),
+  btnEnvarsusMarken: document.getElementById('btn-envarsus-marken'),
   productFocusButtons: () =>
     Array.from(document.querySelectorAll('[data-product-focus]')),
-  tacrolimusButtons: () =>
-    Array.from(document.querySelectorAll('.btn-tacrolimus')),
+  envarsusButtons: () =>
+    Array.from(document.querySelectorAll('.btn-envarsus')),
 };
 
 function text(value) {
@@ -154,7 +154,7 @@ function setProductFocus(focusId, { refilter = true } = {}) {
     applyDefaultBrandFilter();
     renderTable();
   } else {
-    syncTacrolimusButtons();
+    syncEnvarsusButtons();
   }
 }
 
@@ -227,21 +227,20 @@ function rebuildBrandOptions() {
   }
 }
 
-function findBrandOptionByIngredient(ingredient) {
-  const want = normalize(ingredient);
+function findBrandOptionByBrandName(brandName) {
+  const want = normalize(brandName);
   if (!want) return null;
   return (
-    state.brandOptions.find((b) => normalize(b.activeingredient) === want) ||
-    state.brandOptions.find((b) => normalize(b.activeingredient).includes(want)) ||
     state.brandOptions.find((b) => normalize(b.brandname) === want) ||
+    state.brandOptions.find((b) => normalize(b.brandname).includes(want)) ||
     null
   );
 }
 
-function syncTacrolimusButtons() {
-  const match = findBrandOptionByIngredient('Tacrolimus');
+function syncEnvarsusButtons() {
+  const match = findBrandOptionByBrandName('Envarsus');
   const active = Boolean(match && state.brandFilter === brandOptionKey(match));
-  el.tacrolimusButtons().forEach((btn) => {
+  el.envarsusButtons().forEach((btn) => {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
@@ -250,19 +249,19 @@ function syncTacrolimusButtons() {
 function syncMarkenUrl() {
   try {
     const url = new URL(window.location.href);
-    const match = findBrandOptionByIngredient('Tacrolimus');
-    const isTac =
-      match && state.brandFilter === brandOptionKey(match);
-    if (isTac) url.searchParams.set('ingredient', 'Tacrolimus');
-    else url.searchParams.delete('ingredient');
+    const match = findBrandOptionByBrandName('Envarsus');
+    const isEnvarsus = match && state.brandFilter === brandOptionKey(match);
+    url.searchParams.delete('ingredient');
+    if (isEnvarsus) url.searchParams.set('brand', 'Envarsus');
+    else url.searchParams.delete('brand');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   } catch {
     // ignore
   }
 }
 
-/** Filter to Tacrolimus activeingredient + score descending (top-down). */
-function applyTacrolimusBrandFilter({ render = true } = {}) {
+/** Filter to brandname Envarsus + score descending (top-down). */
+function applyEnvarsusBrandFilter({ render = true } = {}) {
   state.productFocus = 'tacrolimus';
   try {
     sessionStorage.setItem('neotarget-product-focus', 'tacrolimus');
@@ -271,7 +270,7 @@ function applyTacrolimusBrandFilter({ render = true } = {}) {
   }
   syncProductFocusUi();
   rebuildBrandOptions();
-  const match = findBrandOptionByIngredient('Tacrolimus');
+  const match = findBrandOptionByBrandName('Envarsus');
   state.sortKey = 'score';
   state.sortDir = 'desc';
   if (match && el.brandFilter) {
@@ -282,31 +281,39 @@ function applyTacrolimusBrandFilter({ render = true } = {}) {
     state.brandFilter = '';
     el.brandFilter.value = '';
   }
-  syncTacrolimusButtons();
+  syncEnvarsusButtons();
   syncMarkenUrl();
   if (render) renderTable();
 }
 
 function applyDefaultBrandFilter() {
   rebuildBrandOptions();
+  let brandHint = '';
   let ingredientHint = '';
   try {
-    ingredientHint = new URLSearchParams(window.location.search).get('ingredient') || '';
+    const params = new URLSearchParams(window.location.search);
+    brandHint = params.get('brand') || '';
+    ingredientHint = params.get('ingredient') || '';
   } catch {
+    brandHint = '';
     ingredientHint = '';
   }
-  if (normalize(ingredientHint) === 'tacrolimus') {
-    applyTacrolimusBrandFilter({ render: false });
+  // Prefer ?brand=Envarsus; keep legacy ?ingredient=Tacrolimus → Envarsus brand filter.
+  if (
+    normalize(brandHint) === 'envarsus' ||
+    normalize(ingredientHint) === 'tacrolimus'
+  ) {
+    applyEnvarsusBrandFilter({ render: false });
     return;
   }
   const meta = activeProductFocusMeta();
   const preferIngredient = normalize(meta.preferIngredient);
   const preferBrand = normalize(meta.preferBrand);
   const match =
+    state.brandOptions.find((b) => normalize(b.brandname) === preferBrand) ||
     state.brandOptions.find(
       (b) => normalize(b.activeingredient) === preferIngredient
     ) ||
-    state.brandOptions.find((b) => normalize(b.brandname) === preferBrand) ||
     state.brandOptions.find((b) =>
       normalize(b.activeingredient).includes(preferIngredient)
     ) ||
@@ -316,7 +323,7 @@ function applyDefaultBrandFilter() {
     state.brandFilter = key;
     el.brandFilter.value = key;
   }
-  syncTacrolimusButtons();
+  syncEnvarsusButtons();
 }
 
 function buildRows() {
@@ -368,7 +375,7 @@ function updateSortHeaders() {
 function renderTable() {
   buildRows();
   updateSortHeaders();
-  syncTacrolimusButtons();
+  syncEnvarsusButtons();
   if (el.resultsSummary) {
     const brandLabel =
       state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) || null;
@@ -520,21 +527,21 @@ function bindEvents() {
   if (el.brandFilter) {
     el.brandFilter.addEventListener('change', () => {
       state.brandFilter = el.brandFilter.value || '';
-      syncTacrolimusButtons();
+      syncEnvarsusButtons();
       syncMarkenUrl();
       renderTable();
     });
   }
 
-  const onTacrolimusClick = (event) => {
+  const onEnvarsusClick = (event) => {
     event.preventDefault();
-    applyTacrolimusBrandFilter({ render: true });
+    applyEnvarsusBrandFilter({ render: true });
   };
-  if (el.btnTacrolimusFilter) {
-    el.btnTacrolimusFilter.addEventListener('click', onTacrolimusClick);
+  if (el.btnEnvarsusFilter) {
+    el.btnEnvarsusFilter.addEventListener('click', onEnvarsusClick);
   }
-  if (el.btnTacrolimusMarken) {
-    el.btnTacrolimusMarken.addEventListener('click', onTacrolimusClick);
+  if (el.btnEnvarsusMarken) {
+    el.btnEnvarsusMarken.addEventListener('click', onEnvarsusClick);
   }
 
   if (el.table) {

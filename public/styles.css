@@ -710,8 +710,8 @@ body {
   background: var(--accent-deep);
 }
 
-/* Distinct blue CTA → Marken ranking filtered to Tacrolimus / score desc. */
-.btn-tacrolimus {
+/* Distinct blue CTA → Marken ranking filtered to brandname Envarsus / score desc. */
+.btn-envarsus {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -728,21 +728,21 @@ body {
   box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
 }
 
-.btn-tacrolimus:hover,
-.btn-tacrolimus:focus-visible {
+.btn-envarsus:hover,
+.btn-envarsus:focus-visible {
   background: #2563eb;
   border-color: #1d4ed8;
   color: #ffffff;
   outline: none;
 }
 
-.btn-tacrolimus.is-active {
+.btn-envarsus.is-active {
   background: #1e40af;
   border-color: #172554;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
-.site-header .btn-tacrolimus {
+.site-header .btn-envarsus {
   margin: 0;
 }
 
