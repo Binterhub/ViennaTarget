@@ -1997,6 +1997,11 @@ td.empty {
   margin: 0;
   color: var(--muted);
   font-size: 0.9rem;
+  flex: 1 1 auto;
+}
+
+.marken-export-actions {
+  margin-left: auto;
 }
 
 .marken-table th[data-sort='score'],

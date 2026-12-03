@@ -41,6 +41,7 @@ const el = {
   loadingTitle: document.getElementById('loading-title'),
   loadingElapsed: document.getElementById('loading-elapsed'),
   btnLogout: document.getElementById('btn-logout'),
+  btnExportXlsx: document.getElementById('btn-export-xlsx'),
   btnEnvarsusFilter: document.getElementById('btn-envarsus-filter'),
   btnEnvarsusMarken: document.getElementById('btn-envarsus-marken'),
   doctorDetail: document.getElementById('doctor-detail'),
@@ -626,10 +627,48 @@ function openDoctorDetail(doc) {
   run();
 }
 
+function stampExportFilename() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `neotarget-marken-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.xlsx`;
+}
+
+function exportFilteredXlsx() {
+  if (!state.rows.length) {
+    showBanner('Keine Treffer zum Exportieren.', { error: true });
+    return;
+  }
+  if (typeof XLSX === 'undefined') {
+    showBanner('XLSX-Bibliothek nicht geladen. Bitte Seite neu laden.', { error: true });
+    return;
+  }
+
+  const rows = state.rows.map((r) => ({
+    'EVO-ID': text(r.evoid),
+    Titel: text(r.title),
+    Vorname: text(r.firstname),
+    Nachname: text(r.lastname),
+    Ort: text(r.city),
+    Hauptfach: text(r.specialization),
+    Zusatzfach: text(r.additionalspecialization),
+    Brand: text(r.brandname),
+    Wirkstoff: text(r.activeingredient),
+    Score: Number.isFinite(Number(r.score)) ? Number(r.score) : text(r.score),
+  }));
+
+  const sheet = XLSX.utils.json_to_sheet(rows);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, 'Marken');
+  XLSX.writeFile(book, stampExportFilename());
+  showBanner(`${rows.length} Treffer als XLSX exportiert.`);
+  setTimeout(() => showBanner(''), 2500);
+}
+
 function renderTable() {
   buildRows();
   updateSortHeaders();
   syncEnvarsusButtons();
+  if (el.btnExportXlsx) el.btnExportXlsx.disabled = state.rows.length === 0;
   if (el.resultsSummary) {
     const brandLabel =
       state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) || null;
@@ -796,6 +835,9 @@ function bindEvents() {
   }
   if (el.btnEnvarsusMarken) {
     el.btnEnvarsusMarken.addEventListener('click', onEnvarsusClick);
+  }
+  if (el.btnExportXlsx) {
+    el.btnExportXlsx.addEventListener('click', exportFilteredXlsx);
   }
 
   if (el.table) {
