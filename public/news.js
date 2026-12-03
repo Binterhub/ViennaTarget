@@ -2,7 +2,7 @@
 
 /**
  * News · Delta Trace — PubMed + Medienpräsenz in the selected window from today.
- * Corpus: Fokus HCPs that already have an ORCID.
+ * PubMed uses Fokus HCPs with ORCID; Medienpräsenz includes Fokus HCPs without ORCID.
  * Author name opens shared NeoTargetDoctorDetail pane (Nachname bold).
  */
 (function () {

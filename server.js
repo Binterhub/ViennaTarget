@@ -11,6 +11,7 @@ const { findProjectsByOrcid, normalizeOrcid } = require('./src/fwf');
 const {
   RANGE_DEFS,
   orcidCorpusDoctors,
+  focusCorpusDoctors,
   doctorEvoid,
   collectPublicationItems,
   collectMediaItems,
@@ -279,10 +280,27 @@ app.get('/api/doctors', apiLimiter, requireAuth, async (_req, res) => {
   }
 });
 
-/** Aggregated PubMed + Medienpräsenz feed for ORCID-scoped Fokus HCPs (News · Delta Trace). */
+/** Aggregated PubMed (ORCID) + Medienpräsenz (all Fokus) feed for News · Delta Trace. */
 let newsPubsCache = null;
 let newsPubsInflight = null;
 const NEWS_PUBS_TTL_MS = 20 * 60 * 1000;
+/** fetchRelatedForEvoids caps ~500 IDs; page through for full Fokus media coverage. */
+const NEWS_RELATED_BATCH = 500;
+
+async function fetchRelatedBatched(evoids) {
+  const ids = [...new Set((evoids || []).map((id) => String(id || '').trim()).filter(Boolean))];
+  if (!ids.length) return [];
+  const byId = new Map();
+  for (let i = 0; i < ids.length; i += NEWS_RELATED_BATCH) {
+    const batch = ids.slice(i, i + NEWS_RELATED_BATCH);
+    const related = await client.fetchRelatedForEvoids(batch);
+    for (const row of related.doctors || []) {
+      const key = String(row && row.evoid != null ? row.evoid : '').trim();
+      if (key) byId.set(key, row);
+    }
+  }
+  return Array.from(byId.values());
+}
 
 async function loadNewsPublicationCorpus() {
   if (newsPubsCache && Date.now() < newsPubsCache.expiresAt) {
@@ -292,20 +310,20 @@ async function loadNewsPublicationCorpus() {
 
   newsPubsInflight = (async () => {
     const data = await loadDoctors();
-    const corpus = orcidCorpusDoctors(data.doctors || []);
-    const evoids = corpus.map((d) => doctorEvoid(d)).filter(Boolean);
-    const related = evoids.length
-      ? await client.fetchRelatedForEvoids(evoids)
-      : { doctors: [] };
-    const items = collectPublicationItems(corpus, related.doctors || []);
-    const mediaDraft = collectMediaItems(corpus, related.doctors || []);
+    const focusCorpus = focusCorpusDoctors(data.doctors || []);
+    const orcidCorpus = orcidCorpusDoctors(data.doctors || []);
+    const evoids = focusCorpus.map((d) => doctorEvoid(d)).filter(Boolean);
+    const relatedRows = await fetchRelatedBatched(evoids);
+    const items = collectPublicationItems(orcidCorpus, relatedRows);
+    const mediaDraft = collectMediaItems(focusCorpus, relatedRows);
     const dateByUrl = await resolveMediaDates(mediaDraft.map((m) => m.url));
     const mediaItems = applyMediaDates(mediaDraft, dateByUrl);
     const payload = {
       items,
       mediaItems,
-      corpusSize: corpus.length,
-      relatedRows: Array.isArray(related.doctors) ? related.doctors.length : 0,
+      corpusSize: orcidCorpus.length,
+      mediaCorpusSize: focusCorpus.length,
+      relatedRows: relatedRows.length,
       mediaResolved: mediaItems.length,
       mediaCandidates: mediaDraft.length,
       fetchedAt: new Date().toISOString(),
@@ -348,7 +366,7 @@ function newsFeedJson(res, corpus, rangeKey, page, pageSize, listKey) {
 /**
  * News · Delta Trace Publikationen for the selected register window.
  * GET /api/news/publications?range=1w&page=1&pageSize=25
- * Scoped to Fokus HCPs that already have an ORCID.
+ * PubMed path stays scoped to Fokus HCPs with ORCID.
  */
 app.get('/api/news/publications', apiLimiter, requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -380,7 +398,7 @@ app.get('/api/news/publications', apiLimiter, requireAuth, async (req, res) => {
 /**
  * News · Delta Trace Medienpräsenz for the selected register window.
  * GET /api/news/media?range=1w&page=1&pageSize=25
- * Same ORCID Fokus corpus; media date resolved from article pages.
+ * All Fokus HCPs (ORCID not required); media date resolved from article pages.
  */
 app.get('/api/news/media', apiLimiter, requireAuth, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');

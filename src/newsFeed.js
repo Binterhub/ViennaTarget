@@ -103,11 +103,19 @@ function decodeHtmlEntities(value) {
 }
 
 /**
- * Doctors in the live Fokus corpus that already carry an ORCID.
+ * Doctors in the live Fokus corpus that already carry an ORCID (PubMed path).
  * @param {object[]} doctors
  */
 function orcidCorpusDoctors(doctors) {
   return (doctors || []).filter((d) => doctorOrcid(d) && doctorEvoid(d));
+}
+
+/**
+ * All Fokus HCPs with an EvoID — Medienpräsenz does not require ORCID.
+ * @param {object[]} doctors
+ */
+function focusCorpusDoctors(doctors) {
+  return (doctors || []).filter((d) => doctorEvoid(d));
 }
 
 /**
@@ -238,11 +246,12 @@ function doctorMetaByEvoid(doctors) {
 /**
  * Flatten TVPress (Medienpräsenz) rows onto doctor meta; dedupe by URL.
  * dateMs is filled later via resolveMediaDates (API DTO has no date).
- * @param {object[]} doctorsWithOrcid
+ * Corpus may include Fokus HCPs without ORCID.
+ * @param {object[]} focusDoctors
  * @param {object[]} relatedRows
  */
-function collectMediaItems(doctorsWithOrcid, relatedRows) {
-  const metaByEvoid = doctorMetaByEvoid(doctorsWithOrcid);
+function collectMediaItems(focusDoctors, relatedRows) {
+  const metaByEvoid = doctorMetaByEvoid(focusDoctors);
   const byUrl = new Map();
   for (const row of relatedRows || []) {
     const evoid = String(row && row.evoid != null ? row.evoid : '').trim();
@@ -333,6 +342,7 @@ module.exports = {
   RANGE_DEFS,
   rangeBounds,
   orcidCorpusDoctors,
+  focusCorpusDoctors,
   doctorEvoid,
   collectPublicationItems,
   collectMediaItems,
