@@ -306,6 +306,12 @@ app.get(['/glossar', '/glossar.html'], requireAuth, (_req, res) => {
   res.sendFile(path.join(publicDir, 'glossar.html'));
 });
 
+// Brand × doctor ranking table (after login)
+app.get(['/marken', '/marken.html'], requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.sendFile(path.join(publicDir, 'marken.html'));
+});
+
 // Protect app shell + authenticated static assets
 app.get('/', requireAuth, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
@@ -320,6 +326,11 @@ app.get('/styles.css', requireAuth, (_req, res) => {
 app.get('/app.js', requireAuth, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   res.sendFile(path.join(publicDir, 'app.js'));
+});
+
+app.get('/marken.js', requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.sendFile(path.join(publicDir, 'marken.js'));
 });
 
 app.get('*', (req, res) => {

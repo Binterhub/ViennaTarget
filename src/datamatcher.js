@@ -314,7 +314,7 @@ class DataMatcherClient {
     if (!ids.length) {
       return { doctors: [], enrichment: null, total: 0, requested: 0 };
     }
-    // Cap total IDs; still chunk below upstream evoid-filter limit.
+    // Cap total IDs per request; still chunk below upstream evoid-filter limit.
     const capped = ids.slice(0, Math.min(ids.length, 500, config.pageSize || 500));
     const doctorsById = new Map();
     const enrichment = {
@@ -322,10 +322,22 @@ class DataMatcherClient {
       youtube: 'success',
       wko: 'success',
       tvpress: 'success',
+      brands: 'success',
     };
 
+    const chunks = [];
     for (let i = 0; i < capped.length; i += RELATED_EVOID_CHUNK) {
-      const chunk = capped.slice(i, i + RELATED_EVOID_CHUNK);
+      chunks.push(capped.slice(i, i + RELATED_EVOID_CHUNK));
+    }
+
+    // Limited parallelism — brands pages request hundreds of EvoIDs at once.
+    const CONCURRENCY = 4;
+    let cursor = 0;
+    async function runNext() {
+      const idx = cursor;
+      cursor += 1;
+      if (idx >= chunks.length) return;
+      const chunk = chunks[idx];
       const payload = [{ country: config.country, evoid: chunk.join(',') }];
       const page = await this.searchPageWithPayload(payload, 0, chunk.length, {
         includeRelatedData: true,
@@ -341,7 +353,11 @@ class DataMatcherClient {
         if (!key) continue;
         doctorsById.set(key, normalizeDoctorRow(row));
       }
+      await runNext.call(this);
     }
+    await Promise.all(
+      Array.from({ length: Math.min(CONCURRENCY, chunks.length) }, () => runNext.call(this))
+    );
 
     const doctors = Array.from(doctorsById.values());
     return {
@@ -448,6 +464,24 @@ function asRelatedArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
+/** Live doctorsearch brands[]: { evoid, brandid, brandname, activeingredient, score }. */
+function normalizeBrands(value) {
+  if (!Array.isArray(value)) return [];
+  const pass = (v) => (v == null ? '' : v);
+  return value
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const scoreNum = Number(item.score);
+      return {
+        evoid: pass(item.evoid),
+        brandid: item.brandid == null || item.brandid === '' ? '' : item.brandid,
+        brandname: pass(item.brandname),
+        activeingredient: pass(item.activeingredient),
+        score: Number.isFinite(scoreNum) ? scoreNum : 0,
+      };
+    });
+}
+
 function normalizeDoctorRow(row) {
   // Pass name/specialty strings through unchanged (including intentional canaries).
   // Only coerce null/undefined → '' so the UI never sees nullish text fields.
@@ -472,12 +506,14 @@ function normalizeDoctorRow(row) {
     Object.prototype.hasOwnProperty.call(row, 'pubmed') ||
     Object.prototype.hasOwnProperty.call(row, 'youtube') ||
     Object.prototype.hasOwnProperty.call(row, 'wko') ||
-    Object.prototype.hasOwnProperty.call(row, 'tvpress')
+    Object.prototype.hasOwnProperty.call(row, 'tvpress') ||
+    Object.prototype.hasOwnProperty.call(row, 'brands')
   ) {
     out.pubmed = asRelatedArray(row.pubmed);
     out.youtube = asRelatedArray(row.youtube);
     out.wko = asRelatedArray(row.wko);
     out.tvpress = asRelatedArray(row.tvpress);
+    out.brands = normalizeBrands(row.brands);
   }
   return out;
 }
@@ -531,6 +567,7 @@ module.exports = {
   DataMatcherClient,
   detectOptionalFields,
   normalizeDoctorRow,
+  normalizeBrands,
   hasFocusAdditivfach,
   hasTacrolimusZusatzfach,
   hasTacrolimusHauptfach,

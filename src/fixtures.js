@@ -19,6 +19,15 @@ function buildMockDoctors() {
       city: 'Wien',
       specialization: 'Kinder- und Jugendheilkunde',
       additionalspecialization: focus,
+      brands: [
+        {
+          evoid: '1001',
+          brandid: 40101,
+          brandname: 'Curosurf',
+          activeingredient: 'Poractant alfa',
+          score: 285,
+        },
+      ],
     },
     {
       evoid: 1002,
@@ -30,6 +39,15 @@ function buildMockDoctors() {
       city: 'Graz',
       specialization: 'Kinder- und Jugendheilkunde',
       additionalspecialization: focus,
+      brands: [
+        {
+          evoid: '1002',
+          brandid: 40101,
+          brandname: 'Curosurf',
+          activeingredient: 'Poractant alfa',
+          score: 120,
+        },
+      ],
     },
     {
       evoid: 1003,
@@ -74,6 +92,15 @@ function buildMockDoctors() {
       city: 'Wien',
       specialization: 'Allgemeinchirurgie und Viszeralchirurgie',
       additionalspecialization: 'Intensivmedizin',
+      brands: [
+        {
+          evoid: '2001',
+          brandid: 40100,
+          brandname: 'Envarsus',
+          activeingredient: 'Tacrolimus',
+          score: 210,
+        },
+      ],
     },
     {
       evoid: 2002,

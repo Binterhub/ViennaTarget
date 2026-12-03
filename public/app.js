@@ -203,6 +203,8 @@ const DETAIL_OMITTED_KEYS = [
   'birthyear',
   'birthYear',
   'BirthYear',
+  // Brands rendered in dedicated detail section / Marken table.
+  'brands',
 ];
 const DETAIL_OMITTED_KEY_SET = new Set(
   DETAIL_OMITTED_KEYS.map((k) => k.toLocaleLowerCase('en-US'))
@@ -481,7 +483,66 @@ function doctorHasFwfFunding(doc) {
 }
 
 function emptyRelatedPayload() {
-  return { pubmed: [], youtube: [], wko: [], tvpress: [] };
+  return { pubmed: [], youtube: [], wko: [], tvpress: [], brands: [] };
+}
+
+/** Normalize live brands[] entries from doctorsearch / related enrichment. */
+function normalizeBrandEntries(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const scoreNum = Number(item.score);
+      return {
+        evoid: text(item.evoid).trim(),
+        brandid: item.brandid == null || item.brandid === '' ? '' : item.brandid,
+        brandname: text(item.brandname).trim(),
+        activeingredient: text(item.activeingredient).trim(),
+        score: Number.isFinite(scoreNum) ? scoreNum : 0,
+      };
+    })
+    .filter((item) => item.brandname || item.activeingredient);
+}
+
+function brandsForDoctor(doc) {
+  const key = doctorKey(doc);
+  const related = key ? state.relatedByEvoid.get(key) : null;
+  if (related && Array.isArray(related.brands)) {
+    return normalizeBrandEntries(related.brands);
+  }
+  return normalizeBrandEntries(doc && doc.brands);
+}
+
+/**
+ * Detail section: brandname · activeingredient · Score n (highest first).
+ * Fits related/FFF block styling — no cards.
+ */
+function renderBrandsBlock(doc) {
+  const brands = brandsForDoctor(doc)
+    .slice()
+    .sort((a, b) => b.score - a.score || compareDe(a.brandname, b.brandname));
+  if (!brands.length) return '';
+  const lines = brands
+    .map((b) => {
+      const name = escapeHtml(b.brandname || '–');
+      const ingredient = escapeHtml(b.activeingredient || '–');
+      const score = escapeHtml(String(b.score));
+      return `<li class="detail-brand-item"><span class="detail-brand-name">${name}</span><span class="detail-brand-sep"> · </span><span class="detail-brand-ingredient">${ingredient}</span><span class="detail-brand-sep"> · </span><span class="detail-brand-score">Score ${score}</span></li>`;
+    })
+    .join('');
+  return `<div class="detail-brands-block"><h3 class="detail-brands-title">Marken</h3><ul class="detail-brands-list">${lines}</ul></div>`;
+}
+
+function mergeBrandsOntoDoctor(evoid, brands) {
+  const key = text(evoid).trim();
+  if (!key) return;
+  const list = normalizeBrandEntries(brands);
+  const apply = (doc) => {
+    if (!doc || doctorKey(doc) !== key) return;
+    doc.brands = list;
+  };
+  state.doctors.forEach(apply);
+  state.filtered.forEach(apply);
 }
 
 /**
@@ -528,12 +589,15 @@ async function ensureRelatedForEvoids(evoids, { force = false } = {}) {
         const key = text(row && row.evoid).trim();
         if (!key) continue;
         seen.add(key);
+        const brands = normalizeBrandEntries(row.brands);
         state.relatedByEvoid.set(key, {
           pubmed: Array.isArray(row.pubmed) ? row.pubmed : [],
           youtube: Array.isArray(row.youtube) ? row.youtube : [],
           wko: Array.isArray(row.wko) ? row.wko : [],
           tvpress: Array.isArray(row.tvpress) ? row.tvpress : [],
+          brands,
         });
+        mergeBrandsOntoDoctor(key, brands);
       }
       // Genuine empty enrichment for returned-but-missing IDs only when request succeeded.
       ids.forEach((id) => {
@@ -1285,6 +1349,11 @@ function setProductFocus(focusId, { refresh = true } = {}) {
     return;
   }
   state.productFocus = next;
+  try {
+    sessionStorage.setItem('neotarget-product-focus', next);
+  } catch {
+    // sessionStorage may be unavailable
+  }
   state.focusOnly = true;
   state.page = 1;
   // Ort filters are focus-specific; clear so switching products doesn't leave an empty list.
@@ -2346,6 +2415,9 @@ async function openDoctorDetail(doc) {
   }
   // FFF sits below Profile (and the photo/header above) as its own readable block with amounts.
   if (fffBlock) rows.push(fffBlock);
+  // Brands from includeRelatedData (brandname / activeingredient / score).
+  const brandsBlock = renderBrandsBlock(doc);
+  if (brandsBlock) rows.push(brandsBlock);
   // YouTube / WKO / Medienpräsenz — PubMed uses the dedicated publications pane.
   const relatedBlock = renderRelatedBlock(evoidKey);
   if (relatedBlock) rows.push(relatedBlock);
@@ -2615,6 +2687,12 @@ function setMoreFiltersExpanded(expanded) {
 
 function bindEvents() {
   applyChartExpandedUi();
+  try {
+    const storedFocus = sessionStorage.getItem('neotarget-product-focus');
+    if (PRODUCT_FOCI[storedFocus]) state.productFocus = storedFocus;
+  } catch {
+    // ignore
+  }
   syncProductFocusUi();
   // Delegate from the header so focus chips stay clickable even if the logo plate overlaps.
   const header = document.querySelector('.site-header');

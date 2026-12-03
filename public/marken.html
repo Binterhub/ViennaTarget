@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EvoEdge – Marken</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css?v=brands-1" />
+    <script src="/marken.js?v=brands-1" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-top">
+          <div class="brand">
+            <a href="/" class="brand-home" aria-label="Zur Startseite">
+              <img class="brand-logo" src="/assets/evoedge-logo.jpg" alt="EvoEdge" width="1024" height="341" />
+            </a>
+            <div class="brand-foci" role="group" aria-label="Produktfokus">
+              <button
+                type="button"
+                class="brand-focus-btn"
+                data-product-focus="poractant"
+                aria-pressed="false"
+              >
+                Fokus: Poractant alfa
+              </button>
+              <button
+                type="button"
+                class="brand-focus-btn is-active"
+                data-product-focus="tacrolimus"
+                aria-pressed="true"
+              >
+                Fokus: Tacrolimus
+              </button>
+            </div>
+          </div>
+          <div class="header-actions">
+            <a href="/" class="header-link">Ärzte</a>
+            <a href="/marken.html" class="header-link is-current" aria-current="page">Marken</a>
+            <a href="/glossar.html" class="header-link">Glossar</a>
+            <a href="/usecases.html" class="header-link">Use Cases</a>
+            <button type="button" id="btn-logout" class="btn btn-ghost">Abmelden</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="banner" class="banner" hidden></div>
+      <div id="loading-panel" class="loading-panel" hidden>
+        <div class="loading-card" role="status" aria-live="polite">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <p class="loading-title" id="loading-title">Marken-Scores werden geladen…</p>
+          <p class="loading-copy">
+            Brand-Scores kommen aus DataMatcher <code>includeRelatedData</code> und werden
+            für den Fokus-Corpus nachgeladen.
+          </p>
+          <p class="loading-elapsed" id="loading-elapsed">Fortschritt: –</p>
+        </div>
+      </div>
+
+      <section class="results" aria-label="Marken-Ranking">
+        <div class="filters-heading">
+          <h2 class="section-title">Marken × Ärzte</h2>
+          <p class="focus-note" id="focus-note">Aktiv: <strong>Fokus: Tacrolimus</strong></p>
+        </div>
+        <div class="marken-toolbar">
+          <label class="field">
+            <span>Brand</span>
+            <select id="brand-filter" name="brand">
+              <option value="">Alle Brands</option>
+            </select>
+          </label>
+          <p id="results-summary" class="marken-summary">Keine Daten geladen.</p>
+        </div>
+        <div class="table-scroll">
+          <table id="marken-table" class="marken-table">
+            <thead>
+              <tr>
+                <th data-sort="title">Title</th>
+                <th data-sort="firstname">Firstname</th>
+                <th data-sort="lastname">Lastname</th>
+                <th data-sort="city">City</th>
+                <th data-sort="specialization">Specialization</th>
+                <th data-sort="additionalspecialization">AdditionalSpecialization</th>
+                <th data-sort="brandname">Brand Name</th>
+                <th data-sort="activeingredient">Active Ingredients</th>
+                <th data-sort="score">Score</th>
+              </tr>
+            </thead>
+            <tbody id="marken-body">
+              <tr>
+                <td colspan="9" class="empty">Daten werden geladen…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>EvoEdge · © Evolantis IT-Solutions GmbH | Healthcare &amp; Pharma Intelligence</p>
+      <p class="footer-legal">
+        <a href="/datenquellen.html">Datenquellen und rechtliche Hinweise</a><span class="footer-legal-sep">·</span><a href="/datenschutz.html">Datenschutzerklärung</a>
+      </p>
+    </footer>
+  </body>
+</html>

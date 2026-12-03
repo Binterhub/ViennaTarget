@@ -94,10 +94,24 @@ async function main() {
   if (!appHtml.includes('Fokus: Tacrolimus')) {
     fail('app page missing Fokus: Tacrolimus label');
   }
+  if (!appHtml.includes('/marken.html')) {
+    fail('app page missing Marken nav link');
+  }
   if (appHtml.includes('Data Compliance Analytics')) {
     fail('app header still shows Data Compliance Analytics');
   }
   ok('authenticated app shell + EvoEdge logo');
+
+  const markenPage = await fetch(`${base}/marken.html`, {
+    headers: { Cookie: cookieHeader },
+    redirect: 'manual',
+  });
+  if (markenPage.status !== 200) fail(`authenticated GET /marken.html expected 200, got ${markenPage.status}`);
+  const markenHtml = await markenPage.text();
+  if (!markenHtml.includes('Brand Name') || !markenHtml.includes('marken.js')) {
+    fail('marken page missing brand table or script');
+  }
+  ok('authenticated /marken.html shell');
 
   const doctors = await fetch(`${base}/api/doctors`, {
     headers: { Cookie: cookieHeader, Accept: 'application/json' },

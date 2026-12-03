@@ -1832,6 +1832,7 @@ td.empty {
   transform: scale(1.06);
 }
 
+.doctor-detail-fields > .detail-brands-block,
 .doctor-detail-fields > .detail-related-block {
   display: block;
   grid-column: 1 / -1;
@@ -1839,6 +1840,77 @@ td.empty {
   margin-top: 0.35rem;
   padding-top: 0.65rem;
   border-top: 1px solid var(--border);
+}
+
+.detail-brands-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.detail-brands-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.28rem;
+}
+
+.detail-brand-item {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.detail-brand-name {
+  font-weight: 650;
+  color: var(--accent-deep);
+}
+
+.detail-brand-ingredient {
+  color: var(--ink);
+}
+
+.detail-brand-score {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-brand-sep {
+  color: var(--muted);
+}
+
+/* Marken ranking page */
+.marken-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 0.85rem;
+}
+
+.marken-toolbar .field {
+  min-width: 14rem;
+}
+
+.marken-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.marken-table th[data-sort='score'],
+.marken-table td.cell-score {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.header-link.is-current {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
 }
 
 .detail-related-source {
