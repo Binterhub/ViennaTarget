@@ -43,6 +43,8 @@ const el = {
   btnExportXlsx: document.getElementById('btn-export-xlsx'),
   btnEnvarsusFilter: document.getElementById('btn-envarsus-filter'),
   btnEnvarsusMarken: document.getElementById('btn-envarsus-marken'),
+  btnCurosurfFilter: document.getElementById('btn-curosurf-filter'),
+  btnCurosurfMarken: document.getElementById('btn-curosurf-marken'),
   doctorDetail: document.getElementById('doctor-detail'),
   doctorDetailTitle: document.getElementById('doctor-detail-title'),
   doctorDetailSub: document.getElementById('doctor-detail-sub'),
@@ -67,6 +69,8 @@ const el = {
     Array.from(document.querySelectorAll('[data-product-focus]')),
   envarsusButtons: () =>
     Array.from(document.querySelectorAll('.btn-envarsus')),
+  curosurfButtons: () =>
+    Array.from(document.querySelectorAll('.btn-curosurf')),
 };
 
 /** Shared person-detail module (loaded before this script). */
@@ -226,7 +230,7 @@ function setProductFocus(focusId, { refilter = true } = {}) {
     applyDefaultBrandFilter();
     renderTable();
   } else {
-    syncEnvarsusButtons();
+    syncBrandShortcutButtons();
   }
 }
 
@@ -309,22 +313,28 @@ function findBrandOptionByBrandName(brandName) {
   );
 }
 
-function syncEnvarsusButtons() {
-  const match = findBrandOptionByBrandName('Envarsus');
+function syncShortcutBrandButton(brandName, buttons) {
+  const match = findBrandOptionByBrandName(brandName);
   const active = Boolean(match && state.brandFilter === brandOptionKey(match));
-  el.envarsusButtons().forEach((btn) => {
+  buttons.forEach((btn) => {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
 }
 
+function syncBrandShortcutButtons() {
+  syncShortcutBrandButton('Envarsus', el.envarsusButtons());
+  syncShortcutBrandButton('Curosurf', el.curosurfButtons());
+}
+
 function syncMarkenUrl() {
   try {
     const url = new URL(window.location.href);
-    const match = findBrandOptionByBrandName('Envarsus');
-    const isEnvarsus = match && state.brandFilter === brandOptionKey(match);
     url.searchParams.delete('ingredient');
-    if (isEnvarsus) url.searchParams.set('brand', 'Envarsus');
+    const selected =
+      state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) || null;
+    const brandName = selected ? text(selected.brandname).trim() : '';
+    if (brandName) url.searchParams.set('brand', brandName);
     else url.searchParams.delete('brand');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   } catch {
@@ -332,17 +342,18 @@ function syncMarkenUrl() {
   }
 }
 
-/** Filter to brandname Envarsus + score descending (top-down). */
-function applyEnvarsusBrandFilter({ render = true } = {}) {
-  state.productFocus = 'tacrolimus';
+/** Filter to a brandname + score descending; optionally switch product focus. */
+function applyNamedBrandFilter(brandName, focusId, { render = true } = {}) {
+  const nextFocus = PRODUCT_FOCI[focusId] ? focusId : state.productFocus;
+  state.productFocus = nextFocus;
   try {
-    sessionStorage.setItem('neotarget-product-focus', 'tacrolimus');
+    sessionStorage.setItem('neotarget-product-focus', nextFocus);
   } catch {
     // ignore
   }
   syncProductFocusUi();
   rebuildBrandOptions();
-  const match = findBrandOptionByBrandName('Envarsus');
+  const match = findBrandOptionByBrandName(brandName);
   state.sortKey = 'score';
   state.sortDir = 'desc';
   if (match && el.brandFilter) {
@@ -353,9 +364,19 @@ function applyEnvarsusBrandFilter({ render = true } = {}) {
     state.brandFilter = '';
     el.brandFilter.value = '';
   }
-  syncEnvarsusButtons();
+  syncBrandShortcutButtons();
   syncMarkenUrl();
   if (render) renderTable();
+}
+
+/** Filter to brandname Envarsus + score descending (top-down). */
+function applyEnvarsusBrandFilter({ render = true } = {}) {
+  applyNamedBrandFilter('Envarsus', 'tacrolimus', { render });
+}
+
+/** Filter to brandname Curosurf + score descending (top-down). */
+function applyCurosurfBrandFilter({ render = true } = {}) {
+  applyNamedBrandFilter('Curosurf', 'poractant', { render });
 }
 
 function applyDefaultBrandFilter() {
@@ -370,12 +391,16 @@ function applyDefaultBrandFilter() {
     brandHint = '';
     ingredientHint = '';
   }
-  // Prefer ?brand=Envarsus; keep legacy ?ingredient=Tacrolimus → Envarsus brand filter.
+  // Prefer ?brand=… shortcuts; keep legacy ?ingredient=Tacrolimus → Envarsus.
   if (
     normalize(brandHint) === 'envarsus' ||
     normalize(ingredientHint) === 'tacrolimus'
   ) {
     applyEnvarsusBrandFilter({ render: false });
+    return;
+  }
+  if (normalize(brandHint) === 'curosurf') {
+    applyCurosurfBrandFilter({ render: false });
     return;
   }
   const meta = activeProductFocusMeta();
@@ -395,7 +420,7 @@ function applyDefaultBrandFilter() {
     state.brandFilter = key;
     el.brandFilter.value = key;
   }
-  syncEnvarsusButtons();
+  syncBrandShortcutButtons();
 }
 
 function buildRows() {
@@ -531,7 +556,7 @@ function exportFilteredXlsx() {
 function renderTable() {
   buildRows();
   updateSortHeaders();
-  syncEnvarsusButtons();
+  syncBrandShortcutButtons();
   if (el.btnExportXlsx) el.btnExportXlsx.disabled = state.rows.length === 0;
   if (el.resultsSummary) {
     const brandLabel =
@@ -688,7 +713,7 @@ function bindEvents() {
   if (el.brandFilter) {
     el.brandFilter.addEventListener('change', () => {
       state.brandFilter = el.brandFilter.value || '';
-      syncEnvarsusButtons();
+      syncBrandShortcutButtons();
       syncMarkenUrl();
       renderTable();
     });
@@ -703,6 +728,16 @@ function bindEvents() {
   }
   if (el.btnEnvarsusMarken) {
     el.btnEnvarsusMarken.addEventListener('click', onEnvarsusClick);
+  }
+  const onCurosurfClick = (event) => {
+    event.preventDefault();
+    applyCurosurfBrandFilter({ render: true });
+  };
+  if (el.btnCurosurfFilter) {
+    el.btnCurosurfFilter.addEventListener('click', onCurosurfClick);
+  }
+  if (el.btnCurosurfMarken) {
+    el.btnCurosurfMarken.addEventListener('click', onCurosurfClick);
   }
   if (el.btnExportXlsx) {
     el.btnExportXlsx.addEventListener('click', exportFilteredXlsx);

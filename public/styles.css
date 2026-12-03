@@ -743,8 +743,42 @@ body {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
-.site-header .btn-envarsus {
+.site-header .btn-envarsus,
+.site-header .btn-curosurf {
   margin: 0;
+}
+
+/* Curosurf CTA → Marken ranking filtered to brandname Curosurf / score desc. */
+.btn-curosurf {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #d52d83;
+  border: 1px solid #b5226c;
+  color: #ffffff;
+  padding: 0.22rem 0.7rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  border-radius: var(--radius);
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
+}
+
+.btn-curosurf:hover,
+.btn-curosurf:focus-visible {
+  background: #e24093;
+  border-color: #d52d83;
+  color: #ffffff;
+  outline: none;
+}
+
+.btn-curosurf.is-active {
+  background: #b5226c;
+  border-color: #931a57;
+  color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 }
 
 .btn-secondary {

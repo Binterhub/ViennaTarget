@@ -12,10 +12,10 @@
     />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
-    <link rel="stylesheet" href="/styles.css?v=envarsus-teal-1" />
+    <link rel="stylesheet" href="/styles.css?v=curosurf-1" />
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-    <script src="/doctor-detail.js?v=envarsus-teal-1" defer></script>
-    <script src="/marken.js?v=envarsus-teal-1" defer></script>
+    <script src="/doctor-detail.js?v=curosurf-1" defer></script>
+    <script src="/marken.js?v=curosurf-1" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -59,6 +59,12 @@
               id="btn-envarsus-marken"
               title="Marken-Ranking: Envarsus nach Score"
             >Envarsus</a>
+            <a
+              href="/marken.html?brand=Curosurf"
+              class="btn btn-curosurf"
+              id="btn-curosurf-marken"
+              title="Marken-Ranking: Curosurf nach Score"
+            >Curosurf</a>
             <a href="/glossar.html" class="header-link">Glossar</a>
             <a href="/usecases.html" class="header-link">Use Cases</a>
             <button type="button" id="btn-logout" class="btn btn-ghost">Abmelden</button>
@@ -112,6 +118,14 @@
             title="Nur Envarsus · höchster Score zuerst"
           >
             Envarsus
+          </button>
+          <button
+            type="button"
+            id="btn-curosurf-filter"
+            class="btn btn-curosurf"
+            title="Nur Curosurf · höchster Score zuerst"
+          >
+            Curosurf
           </button>
           <p id="results-summary" class="marken-summary">Keine Daten geladen.</p>
           <p class="score-legend" aria-label="Score-Legende">
