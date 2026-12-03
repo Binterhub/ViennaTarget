@@ -1287,6 +1287,67 @@ td.empty {
   text-decoration: none;
 }
 
+.detail-pubs-link-logo {
+  display: block;
+  width: auto;
+  height: 0.95rem;
+  max-width: 3.6rem;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.detail-pubmed-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.14rem;
+  height: 2.14rem;
+  margin: 0;
+  padding: 0.22rem;
+  border: 1px solid #d0d4d8;
+  border-radius: var(--radius);
+  background: #fff;
+  cursor: pointer;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.detail-pubmed-badge:hover,
+.detail-pubmed-badge:focus-visible {
+  background: #f3f4f5;
+  border-color: #32629b;
+  outline: none;
+}
+
+.detail-pubmed-badge.is-active {
+  outline: 2px solid #8cbcb8;
+  outline-offset: 2px;
+  border-color: #32629b;
+}
+
+.detail-pubmed-badge-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.detail-pubmed-badge.has-source-tip::after {
+  left: 50%;
+  right: auto;
+  bottom: calc(100% + 0.4rem);
+  transform: translate(-50%, 2px);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.detail-pubmed-badge.has-source-tip:hover::after,
+.detail-pubmed-badge.has-source-tip:focus-visible::after {
+  transform: translate(-50%, 0);
+}
+
 .detail-pubs-link-cue {
   display: inline-block;
   width: 0.38em;
