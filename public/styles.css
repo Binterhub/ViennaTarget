@@ -2394,19 +2394,11 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
 .favoriten-table .col-check {
   width: 2.4rem;
   text-align: center;
-  vertical-align: top;
-  padding-top: 0.85rem;
-}
-
-.favoriten-table .col-person {
-  min-width: 14rem;
 }
 
 .favoriten-table .col-remove {
   width: 7.5rem;
   white-space: nowrap;
-  vertical-align: top;
-  padding-top: 0.75rem;
 }
 
 .favoriten-table tr.doctor-row {
@@ -2428,45 +2420,5 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
 .favoriten-table th[data-sort].is-sorted {
   text-decoration: underline;
   text-underline-offset: 0.15em;
-}
-
-.favoriten-table .fav-lastname,
-.favoriten-table .lastname-link.fav-lastname {
-  display: block;
-  font-size: 1.2rem;
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--accent-deep);
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0 0 0.25rem;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.favoriten-table .fav-lastname:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.12em;
-}
-
-.favoriten-table .fav-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.35rem;
-  font-size: 0.78rem;
-  line-height: 1.35;
-  color: var(--muted);
-}
-
-.favoriten-table .fav-meta-item {
-  font-weight: 500;
-}
-
-.favoriten-table .fav-meta-sep {
-  color: #9bb0ad;
-  font-weight: 400;
 }
 
