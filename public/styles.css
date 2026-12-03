@@ -2256,3 +2256,64 @@ td.empty {
     width: 100%;
   }
 }
+
+/* Favoriten groups (localStorage MVP) */
+.favoriten-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem 0.85rem;
+  margin: 0 0 0.55rem;
+}
+
+.favoriten-group-field,
+.favoriten-name-field {
+  min-width: min(100%, 16rem);
+  flex: 1 1 14rem;
+}
+
+.favoriten-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.favoriten-group-meta {
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.favoriten-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: 0.35rem;
+  font-size: 0.86rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.favoriten-table .col-check {
+  width: 2.4rem;
+  text-align: center;
+}
+
+.favoriten-table .col-remove {
+  width: 7.5rem;
+  white-space: nowrap;
+}
+
+.favoriten-table tr.doctor-row.is-in-group {
+  background: #eef7f5;
+}
+
+.favoriten-table .fav-not-in-group {
+  color: var(--muted);
+}
+
+.favoriten-table th[data-sort].is-sorted {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}

@@ -1,0 +1,716 @@
+'use strict';
+
+const STORAGE_KEY = 'neotarget-favoriten-v1';
+const PAGE_SIZES = [25, 50, 100];
+
+const PRODUCT_FOCI = {
+  poractant: { id: 'poractant', label: 'Fokus: Poractant alfa' },
+  tacrolimus: { id: 'tacrolimus', label: 'Fokus: Tacrolimus' },
+};
+const DEFAULT_PRODUCT_FOCUS = 'tacrolimus';
+const FOCUS_ZUSATZFACH_ALIASES = [
+  'Neonatologie und Pädiatrische Intensivmedizin',
+  'Neonatologie und Pädriatrische Intensivmedizin',
+  'Neonatologie und padiatrische Intensivmedizin',
+];
+const TACROLIMUS_ZUSATZFACH = [
+  'Gastroenterologie und Hepatologie',
+  'Nephrologie',
+];
+
+const state = {
+  doctors: [],
+  filtered: [],
+  productFocus: DEFAULT_PRODUCT_FOCUS,
+  groups: [],
+  activeGroupId: '',
+  checked: new Set(),
+  viewGroupOnly: false,
+  sortKey: 'lastname',
+  sortDir: 'asc',
+  page: 1,
+  pageSize: 50,
+  loading: false,
+};
+
+const el = {
+  banner: document.getElementById('banner'),
+  focusNote: document.getElementById('focus-note'),
+  loadingPanel: document.getElementById('loading-panel'),
+  loadingTitle: document.getElementById('loading-title'),
+  loadingElapsed: document.getElementById('loading-elapsed'),
+  groupSelect: document.getElementById('favoriten-group-select'),
+  groupName: document.getElementById('favoriten-group-name'),
+  groupMeta: document.getElementById('favoriten-group-meta'),
+  btnCreate: document.getElementById('btn-group-create'),
+  btnRename: document.getElementById('btn-group-rename'),
+  btnDelete: document.getElementById('btn-group-delete'),
+  btnSave: document.getElementById('btn-favoriten-save'),
+  filterForm: document.getElementById('favoriten-filter-form'),
+  filterName: document.getElementById('filter-name'),
+  filterEvoid: document.getElementById('filter-evoid'),
+  filterCity: document.getElementById('filter-city'),
+  filterSpec: document.getElementById('filter-spec'),
+  btnReset: document.getElementById('btn-reset'),
+  viewGroupOnly: document.getElementById('view-group-only'),
+  resultsSummary: document.getElementById('results-summary'),
+  pageSize: document.getElementById('page-size'),
+  tbody: document.getElementById('favoriten-body'),
+  table: document.getElementById('favoriten-table'),
+  checkPage: document.getElementById('check-page'),
+  pagePrev: document.getElementById('page-prev'),
+  pageNext: document.getElementById('page-next'),
+  pageInfo: document.getElementById('page-info'),
+  btnLogout: document.getElementById('btn-logout'),
+  productFocusButtons: () =>
+    Array.from(document.querySelectorAll('[data-product-focus]')),
+};
+
+function text(value) {
+  if (value === null || value === undefined) return '';
+  return String(value);
+}
+
+function escapeHtml(value) {
+  return text(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalize(value) {
+  return text(value).trim().toLocaleLowerCase('de-AT');
+}
+
+function compareDe(a, b) {
+  return text(a).localeCompare(text(b), 'de', { sensitivity: 'base', numeric: true });
+}
+
+function doctorKey(doc) {
+  return text(doc && doc.evoid).trim();
+}
+
+function uid() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return `g-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function showBanner(message, { error = false } = {}) {
+  if (!el.banner) return;
+  if (!message) {
+    el.banner.hidden = true;
+    el.banner.textContent = '';
+    el.banner.classList.remove('is-error', 'error');
+    return;
+  }
+  el.banner.hidden = false;
+  el.banner.textContent = message;
+  el.banner.classList.toggle('error', Boolean(error));
+  el.banner.classList.toggle('is-error', Boolean(error));
+}
+
+function setLoading(on, title, progress) {
+  state.loading = Boolean(on);
+  if (!el.loadingPanel) return;
+  el.loadingPanel.hidden = !state.loading;
+  if (el.loadingTitle && title) el.loadingTitle.textContent = title;
+  if (el.loadingElapsed) el.loadingElapsed.textContent = progress || 'Fortschritt: –';
+}
+
+function loadGroups() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.groups)) return [];
+    return parsed.groups
+      .filter((g) => g && typeof g === 'object' && text(g.id) && text(g.name))
+      .map((g) => ({
+        id: text(g.id),
+        name: text(g.name).trim(),
+        evoids: Array.isArray(g.evoids)
+          ? [...new Set(g.evoids.map((id) => text(id).trim()).filter(Boolean))]
+          : [],
+        updatedAt: text(g.updatedAt) || new Date().toISOString(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function persistGroups() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        groups: state.groups,
+        updatedAt: new Date().toISOString(),
+      })
+    );
+  } catch {
+    showBanner('Favoriten konnten nicht gespeichert werden (localStorage).', {
+      error: true,
+    });
+  }
+}
+
+function activeGroup() {
+  return state.groups.find((g) => g.id === state.activeGroupId) || null;
+}
+
+function syncGroupSelect() {
+  if (!el.groupSelect) return;
+  const current = state.activeGroupId;
+  const options = ['<option value="">— Gruppe wählen —</option>'].concat(
+    state.groups
+      .slice()
+      .sort((a, b) => compareDe(a.name, b.name))
+      .map(
+        (g) =>
+          `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${g.evoids.length})</option>`
+      )
+  );
+  el.groupSelect.innerHTML = options.join('');
+  if (current && state.groups.some((g) => g.id === current)) {
+    el.groupSelect.value = current;
+    state.activeGroupId = current;
+  } else {
+    el.groupSelect.value = '';
+    state.activeGroupId = '';
+  }
+  syncGroupControls();
+}
+
+function syncGroupControls() {
+  const group = activeGroup();
+  const hasGroup = Boolean(group);
+  if (el.btnRename) el.btnRename.disabled = !hasGroup;
+  if (el.btnDelete) el.btnDelete.disabled = !hasGroup;
+  if (el.btnSave) el.btnSave.disabled = !hasGroup;
+  if (el.groupName && hasGroup && document.activeElement !== el.groupName) {
+    el.groupName.value = group.name;
+  }
+  if (el.groupMeta) {
+    if (!group) {
+      el.groupMeta.textContent =
+        'Keine Gruppe ausgewählt. Legen Sie eine Gruppe an oder wählen Sie eine vorhandene.';
+    } else {
+      el.groupMeta.textContent = `Aktiv: „${group.name}“ · ${group.evoids.length} gespeicherte Ärzte · zuletzt ${formatWhen(group.updatedAt)}`;
+    }
+  }
+}
+
+function formatWhen(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '–';
+  return d.toLocaleString('de-AT', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+}
+
+function normalizeAdditiv(value) {
+  return text(value)
+    .trim()
+    .toLocaleLowerCase('de-AT')
+    .replace(/\s+/g, ' ');
+}
+
+function hasFocusZusatzfach(doc) {
+  const raw = text(doc && doc.additionalspecialization);
+  if (!raw.trim()) return false;
+  const aliases = FOCUS_ZUSATZFACH_ALIASES.map(normalizeAdditiv);
+  return raw
+    .split(',')
+    .map((part) => normalizeAdditiv(part))
+    .some((part) => aliases.some((alias) => part === alias || part.includes(alias)));
+}
+
+function matchesTacrolimusFocus(doc) {
+  const zusatz = text(doc && doc.additionalspecialization);
+  const haupt = normalize(doc && doc.specialization);
+  const hasZusatz = zusatz
+    .split(',')
+    .map((part) => normalizeAdditiv(part))
+    .some((part) =>
+      TACROLIMUS_ZUSATZFACH.map(normalizeAdditiv).some(
+        (target) => part === target || part.includes(target)
+      )
+    );
+  const hasHaupt = haupt.includes('viszeralchirurgie');
+  return hasZusatz || hasHaupt;
+}
+
+function matchesActiveProductFocus(doc) {
+  if (state.productFocus === 'tacrolimus') return matchesTacrolimusFocus(doc);
+  return hasFocusZusatzfach(doc);
+}
+
+function syncProductFocusUi() {
+  const meta = PRODUCT_FOCI[state.productFocus] || PRODUCT_FOCI[DEFAULT_PRODUCT_FOCUS];
+  el.productFocusButtons().forEach((btn) => {
+    const active = btn.getAttribute('data-product-focus') === meta.id;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+  if (el.focusNote) {
+    el.focusNote.innerHTML = `Aktiv: <strong>${escapeHtml(meta.label)}</strong>`;
+  }
+  document.title = `EvoEdge – Favoriten · ${meta.label}`;
+}
+
+function setProductFocus(focusId) {
+  const next = PRODUCT_FOCI[focusId] ? focusId : DEFAULT_PRODUCT_FOCUS;
+  state.productFocus = next;
+  try {
+    sessionStorage.setItem('neotarget-product-focus', next);
+  } catch {
+    // ignore
+  }
+  state.page = 1;
+  syncProductFocusUi();
+  applyFilters();
+}
+
+function snapshotDoctor(doc) {
+  return {
+    evoid: doctorKey(doc),
+    title: text(doc.title).trim(),
+    firstname: text(doc.firstname).trim(),
+    lastname: text(doc.lastname).trim(),
+    specialization: text(doc.specialization).trim(),
+    additionalspecialization: text(doc.additionalspecialization).trim(),
+    city: text(doc.city).trim(),
+  };
+}
+
+function applyFilters() {
+  const nameQ = normalize(el.filterName && el.filterName.value);
+  const evoidQ = normalize(el.filterEvoid && el.filterEvoid.value);
+  const cityQ = normalize(el.filterCity && el.filterCity.value);
+  const specQ = normalize(el.filterSpec && el.filterSpec.value);
+  const group = activeGroup();
+  const groupSet = new Set(group ? group.evoids : []);
+
+  let rows = state.doctors.filter(matchesActiveProductFocus);
+
+  if (state.viewGroupOnly) {
+    if (!group) rows = [];
+    else rows = rows.filter((d) => groupSet.has(doctorKey(d)));
+  }
+
+  rows = rows.filter((doc) => {
+    if (evoidQ && !normalize(doc.evoid).includes(evoidQ)) return false;
+    if (cityQ && !normalize(doc.city).includes(cityQ)) return false;
+    if (specQ) {
+      const haupt = normalize(doc.specialization);
+      const zusatz = normalize(doc.additionalspecialization);
+      if (!haupt.includes(specQ) && !zusatz.includes(specQ)) return false;
+    }
+    if (nameQ) {
+      const blob = normalize(
+        [doc.title, doc.firstname, doc.lastname].filter(Boolean).join(' ')
+      );
+      if (!blob.includes(nameQ)) return false;
+    }
+    return true;
+  });
+
+  rows.sort((a, b) => {
+    let cmp = 0;
+    if (state.sortKey === 'evoid') cmp = compareDe(a.evoid, b.evoid);
+    else cmp = compareDe(a[state.sortKey], b[state.sortKey]);
+    if (cmp === 0) cmp = compareDe(a.lastname, b.lastname);
+    if (cmp === 0) cmp = compareDe(a.firstname, b.firstname);
+    return state.sortDir === 'asc' ? cmp : -cmp;
+  });
+
+  state.filtered = rows;
+  const maxPage = Math.max(1, Math.ceil(rows.length / state.pageSize) || 1);
+  if (state.page > maxPage) state.page = maxPage;
+  renderTable();
+  syncGroupControls();
+}
+
+function pageSlice() {
+  const start = (state.page - 1) * state.pageSize;
+  return state.filtered.slice(start, start + state.pageSize);
+}
+
+function renderTable() {
+  if (!el.tbody) return;
+  const group = activeGroup();
+  const groupSet = new Set(group ? group.evoids : []);
+  const slice = pageSlice();
+
+  if (el.resultsSummary) {
+    const checked = state.checked.size;
+    el.resultsSummary.textContent = `${state.filtered.length} Treffer · Seite ${state.page} · ${checked} markiert`;
+  }
+
+  if (!slice.length) {
+    el.tbody.innerHTML =
+      '<tr><td colspan="8" class="empty">Keine Einträge für Filter / Fokus / Gruppe.</td></tr>';
+  } else {
+    el.tbody.innerHTML = slice
+      .map((doc) => {
+        const key = doctorKey(doc);
+        const checked = state.checked.has(key);
+        const inGroup = groupSet.has(key);
+        const removeBtn = inGroup
+          ? `<button type="button" class="btn btn-secondary btn-compact btn-remove-fav" data-remove-evoid="${escapeHtml(key)}" title="Aus Gruppe entfernen">Entfernen</button>`
+          : '<span class="fav-not-in-group">–</span>';
+        return `<tr class="doctor-row${inGroup ? ' is-in-group' : ''}" data-evoid="${escapeHtml(key)}">
+          <td class="col-check"><input type="checkbox" class="fav-check" data-evoid="${escapeHtml(key)}" ${checked ? 'checked' : ''} aria-label="Favorit markieren" /></td>
+          <td>${escapeHtml(doc.title)}</td>
+          <td>${escapeHtml(doc.firstname)}</td>
+          <td><strong>${escapeHtml(doc.lastname)}</strong></td>
+          <td>${escapeHtml(doc.specialization)}</td>
+          <td>${escapeHtml(doc.additionalspecialization)}</td>
+          <td>${escapeHtml(doc.city)}</td>
+          <td class="col-remove">${removeBtn}</td>
+        </tr>`;
+      })
+      .join('');
+  }
+
+  if (el.checkPage) {
+    const keys = slice.map(doctorKey).filter(Boolean);
+    el.checkPage.checked = keys.length > 0 && keys.every((k) => state.checked.has(k));
+    el.checkPage.indeterminate =
+      keys.some((k) => state.checked.has(k)) && !el.checkPage.checked;
+  }
+
+  const maxPage = Math.max(1, Math.ceil(state.filtered.length / state.pageSize) || 1);
+  if (el.pageInfo) el.pageInfo.textContent = `Seite ${state.page} / ${maxPage}`;
+  if (el.pagePrev) el.pagePrev.disabled = state.page <= 1;
+  if (el.pageNext) el.pageNext.disabled = state.page >= maxPage;
+
+  if (el.table) {
+    el.table.querySelectorAll('th[data-sort]').forEach((th) => {
+      const key = th.getAttribute('data-sort');
+      const active = key === state.sortKey;
+      th.setAttribute(
+        'aria-sort',
+        active ? (state.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'
+      );
+      th.classList.toggle('is-sorted', active);
+    });
+  }
+}
+
+function createGroup() {
+  const name = text(el.groupName && el.groupName.value).trim();
+  if (!name) {
+    showBanner('Bitte einen Gruppennamen eingeben.', { error: true });
+    el.groupName && el.groupName.focus();
+    return;
+  }
+  if (state.groups.some((g) => normalize(g.name) === normalize(name))) {
+    showBanner('Eine Gruppe mit diesem Namen existiert bereits.', { error: true });
+    return;
+  }
+  const group = {
+    id: uid(),
+    name,
+    evoids: [],
+    updatedAt: new Date().toISOString(),
+  };
+  state.groups.push(group);
+  state.activeGroupId = group.id;
+  state.checked.clear();
+  persistGroups();
+  syncGroupSelect();
+  if (el.groupName) el.groupName.value = name;
+  showBanner(`Gruppe „${name}“ angelegt.`);
+  applyFilters();
+}
+
+function renameGroup() {
+  const group = activeGroup();
+  if (!group) return;
+  const name = text(el.groupName && el.groupName.value).trim();
+  if (!name) {
+    showBanner('Bitte einen neuen Gruppennamen eingeben.', { error: true });
+    return;
+  }
+  if (
+    state.groups.some(
+      (g) => g.id !== group.id && normalize(g.name) === normalize(name)
+    )
+  ) {
+    showBanner('Eine andere Gruppe heißt bereits so.', { error: true });
+    return;
+  }
+  group.name = name;
+  group.updatedAt = new Date().toISOString();
+  persistGroups();
+  syncGroupSelect();
+  showBanner(`Gruppe umbenannt in „${name}“.`);
+  applyFilters();
+}
+
+function deleteGroup() {
+  const group = activeGroup();
+  if (!group) return;
+  const ok = window.confirm(
+    `Gruppe „${group.name}“ mit ${group.evoids.length} Ärzten wirklich löschen?`
+  );
+  if (!ok) return;
+  state.groups = state.groups.filter((g) => g.id !== group.id);
+  state.activeGroupId = '';
+  state.checked.clear();
+  if (el.groupName) el.groupName.value = '';
+  persistGroups();
+  syncGroupSelect();
+  showBanner(`Gruppe „${group.name}“ gelöscht.`);
+  applyFilters();
+}
+
+function saveCheckedToGroup() {
+  const group = activeGroup();
+  if (!group) {
+    showBanner('Bitte zuerst eine Gruppe wählen oder anlegen.', { error: true });
+    return;
+  }
+  if (!state.checked.size) {
+    showBanner('Keine Ärzte markiert.', { error: true });
+    return;
+  }
+  const before = new Set(group.evoids);
+  let added = 0;
+  for (const id of state.checked) {
+    if (!before.has(id)) {
+      before.add(id);
+      added += 1;
+    }
+  }
+  group.evoids = [...before];
+  group.updatedAt = new Date().toISOString();
+  persistGroups();
+  syncGroupSelect();
+  showBanner(
+    added
+      ? `${added} Arzt/Ärzte zu „${group.name}“ hinzugefügt (${group.evoids.length} gesamt).`
+      : `Alle markierten Ärzte waren bereits in „${group.name}“.`
+  );
+  applyFilters();
+}
+
+function removeDoctorFromGroup(evoid) {
+  const group = activeGroup();
+  if (!group) return;
+  const key = text(evoid).trim();
+  if (!key) return;
+  const next = group.evoids.filter((id) => id !== key);
+  if (next.length === group.evoids.length) return;
+  group.evoids = next;
+  group.updatedAt = new Date().toISOString();
+  state.checked.delete(key);
+  persistGroups();
+  syncGroupSelect();
+  showBanner(`Arzt ${key} aus „${group.name}“ entfernt.`);
+  applyFilters();
+}
+
+async function fetchDoctors() {
+  const res = await fetch('/api/doctors', {
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  });
+  if (res.status === 401) {
+    window.location.href = '/login';
+    return [];
+  }
+  const data = await res.json();
+  if (!res.ok || !data || data.success === false) {
+    throw new Error((data && data.error) || 'Ärztedaten konnten nicht geladen werden.');
+  }
+  return Array.isArray(data.doctors) ? data.doctors : [];
+}
+
+async function loadPage() {
+  showBanner('');
+  setLoading(true, 'Ärztedaten werden geladen…', 'Corpus');
+  try {
+    state.groups = loadGroups();
+    syncGroupSelect();
+    const doctors = await fetchDoctors();
+    state.doctors = doctors.map((d) => snapshotDoctor(d));
+    setLoading(false);
+    applyFilters();
+    showBanner(`${state.doctors.length} HCPs geladen · Favoriten in localStorage.`);
+  } catch (err) {
+    setLoading(false);
+    state.doctors = [];
+    state.filtered = [];
+    renderTable();
+    showBanner(err.message || 'Laden fehlgeschlagen.', { error: true });
+  }
+}
+
+function bindEvents() {
+  try {
+    const storedFocus = sessionStorage.getItem('neotarget-product-focus');
+    if (PRODUCT_FOCI[storedFocus]) state.productFocus = storedFocus;
+  } catch {
+    // ignore
+  }
+  syncProductFocusUi();
+
+  const header = document.querySelector('.site-header');
+  if (header) {
+    header.addEventListener('click', (event) => {
+      const btn =
+        event.target && event.target.closest
+          ? event.target.closest('[data-product-focus]')
+          : null;
+      if (!btn || !header.contains(btn)) return;
+      event.preventDefault();
+      setProductFocus(btn.getAttribute('data-product-focus'));
+    });
+  }
+
+  if (el.groupSelect) {
+    el.groupSelect.addEventListener('change', () => {
+      state.activeGroupId = el.groupSelect.value || '';
+      state.checked.clear();
+      const group = activeGroup();
+      if (el.groupName) el.groupName.value = group ? group.name : '';
+      syncGroupControls();
+      applyFilters();
+    });
+  }
+
+  if (el.btnCreate) el.btnCreate.addEventListener('click', () => createGroup());
+  if (el.btnRename) el.btnRename.addEventListener('click', () => renameGroup());
+  if (el.btnDelete) el.btnDelete.addEventListener('click', () => deleteGroup());
+  if (el.btnSave) el.btnSave.addEventListener('click', () => saveCheckedToGroup());
+
+  if (el.groupName) {
+    el.groupName.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      if (activeGroup()) renameGroup();
+      else createGroup();
+    });
+  }
+
+  const onFilter = () => {
+    state.page = 1;
+    applyFilters();
+  };
+  ['filterName', 'filterEvoid', 'filterCity', 'filterSpec'].forEach((key) => {
+    if (el[key]) el[key].addEventListener('input', onFilter);
+  });
+  if (el.btnReset) {
+    el.btnReset.addEventListener('click', () => {
+      if (el.filterName) el.filterName.value = '';
+      if (el.filterEvoid) el.filterEvoid.value = '';
+      if (el.filterCity) el.filterCity.value = '';
+      if (el.filterSpec) el.filterSpec.value = '';
+      state.page = 1;
+      applyFilters();
+    });
+  }
+  if (el.viewGroupOnly) {
+    el.viewGroupOnly.addEventListener('change', () => {
+      state.viewGroupOnly = Boolean(el.viewGroupOnly.checked);
+      state.page = 1;
+      applyFilters();
+    });
+  }
+
+  if (el.pageSize) {
+    el.pageSize.addEventListener('change', () => {
+      const n = Number(el.pageSize.value);
+      state.pageSize = PAGE_SIZES.includes(n) ? n : 50;
+      state.page = 1;
+      applyFilters();
+    });
+  }
+  if (el.pagePrev) {
+    el.pagePrev.addEventListener('click', () => {
+      if (state.page > 1) {
+        state.page -= 1;
+        renderTable();
+      }
+    });
+  }
+  if (el.pageNext) {
+    el.pageNext.addEventListener('click', () => {
+      const maxPage = Math.max(1, Math.ceil(state.filtered.length / state.pageSize) || 1);
+      if (state.page < maxPage) {
+        state.page += 1;
+        renderTable();
+      }
+    });
+  }
+
+  if (el.table) {
+    el.table.querySelectorAll('th[data-sort]').forEach((th) => {
+      th.style.cursor = 'pointer';
+      th.addEventListener('click', () => {
+        const key = th.getAttribute('data-sort');
+        if (!key) return;
+        if (state.sortKey === key) {
+          state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.sortKey = key;
+          state.sortDir = 'asc';
+        }
+        applyFilters();
+      });
+    });
+  }
+
+  if (el.checkPage) {
+    el.checkPage.addEventListener('change', () => {
+      const keys = pageSlice().map(doctorKey).filter(Boolean);
+      if (el.checkPage.checked) keys.forEach((k) => state.checked.add(k));
+      else keys.forEach((k) => state.checked.delete(k));
+      renderTable();
+    });
+  }
+
+  if (el.tbody) {
+    el.tbody.addEventListener('change', (event) => {
+      const input =
+        event.target && event.target.closest
+          ? event.target.closest('input.fav-check')
+          : null;
+      if (!input) return;
+      const key = input.getAttribute('data-evoid');
+      if (!key) return;
+      if (input.checked) state.checked.add(key);
+      else state.checked.delete(key);
+      renderTable();
+    });
+    el.tbody.addEventListener('click', (event) => {
+      const btn =
+        event.target && event.target.closest
+          ? event.target.closest('button.btn-remove-fav')
+          : null;
+      if (!btn) return;
+      event.preventDefault();
+      removeDoctorFromGroup(btn.getAttribute('data-remove-evoid'));
+    });
+  }
+
+  if (el.btnLogout) {
+    el.btnLogout.addEventListener('click', async () => {
+      try {
+        await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
+      } catch {
+        // still redirect
+      }
+      window.location.href = '/login';
+    });
+  }
+}
+
+bindEvents();
+loadPage();

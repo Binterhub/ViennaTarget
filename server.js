@@ -350,6 +350,11 @@ app.get('/marken.js', requireAuth, (_req, res) => {
   res.sendFile(path.join(publicDir, 'marken.js'));
 });
 
+app.get('/favoriten.js', requireAuth, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.sendFile(path.join(publicDir, 'favoriten.js'));
+});
+
 app.get('*', (req, res) => {
   if (!isAuthenticated(req)) return res.redirect('/login');
   res.sendFile(path.join(publicDir, 'index.html'));

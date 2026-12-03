@@ -10,7 +10,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css?v=favoriten-1" />
+    <link rel="stylesheet" href="/styles.css?v=favoriten-2" />
+    <script src="/favoriten.js?v=favoriten-2" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -21,8 +22,22 @@
               <img class="brand-logo" src="/assets/evoedge-logo.jpg" alt="EvoEdge" width="1024" height="341" />
             </a>
             <div class="brand-foci" role="group" aria-label="Produktfokus">
-              <a href="/" class="brand-focus-btn">Fokus: Poractant alfa</a>
-              <a href="/" class="brand-focus-btn is-active">Fokus: Tacrolimus</a>
+              <button
+                type="button"
+                class="brand-focus-btn"
+                data-product-focus="poractant"
+                aria-pressed="false"
+              >
+                Fokus: Poractant alfa
+              </button>
+              <button
+                type="button"
+                class="brand-focus-btn is-active"
+                data-product-focus="tacrolimus"
+                aria-pressed="true"
+              >
+                Fokus: Tacrolimus
+              </button>
             </div>
           </div>
           <div class="header-actions">
@@ -49,11 +64,129 @@
     </header>
 
     <main class="container">
-      <section class="results" aria-label="Favoriten">
+      <div id="banner" class="banner" hidden></div>
+      <div id="loading-panel" class="loading-panel" hidden>
+        <div class="loading-card" role="status" aria-live="polite">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <p class="loading-title" id="loading-title">Ärztedaten werden geladen…</p>
+          <p class="loading-copy">Favoriten nutzen denselben Fokus-Corpus wie die Ärzte-Liste.</p>
+          <p class="loading-elapsed" id="loading-elapsed">Fortschritt: –</p>
+        </div>
+      </div>
+
+      <section class="favoriten-groups" aria-label="Favoriten-Gruppen">
         <div class="filters-heading">
           <h2 class="section-title">★ Favoriten</h2>
-          <p class="focus-note">Platzhalter — Favoritenliste folgt.</p>
+          <p class="focus-note" id="focus-note">Aktiv: <strong>Fokus: Tacrolimus</strong></p>
         </div>
+
+        <div class="favoriten-toolbar">
+          <label class="field favoriten-group-field">
+            <span>Gruppe</span>
+            <select id="favoriten-group-select" aria-label="Favoriten-Gruppe wählen">
+              <option value="">— Gruppe wählen —</option>
+            </select>
+          </label>
+          <label class="field favoriten-name-field">
+            <span>Gruppenname</span>
+            <input
+              type="text"
+              id="favoriten-group-name"
+              maxlength="120"
+              placeholder="z. B. meine Lieblingsärztin der Pneumologie"
+              autocomplete="off"
+            />
+          </label>
+          <div class="favoriten-actions">
+            <button type="button" id="btn-group-create" class="btn btn-secondary btn-compact">
+              Gruppe anlegen
+            </button>
+            <button type="button" id="btn-group-rename" class="btn btn-secondary btn-compact" disabled>
+              Umbenennen
+            </button>
+            <button type="button" id="btn-group-delete" class="btn btn-secondary btn-compact" disabled>
+              Gruppe löschen
+            </button>
+            <button type="button" id="btn-favoriten-save" class="btn btn-primary btn-compact" disabled>
+              Speichern
+            </button>
+          </div>
+        </div>
+        <p id="favoriten-group-meta" class="favoriten-group-meta">Keine Gruppe ausgewählt.</p>
+      </section>
+
+      <section class="filters filters-compact" aria-label="Filter">
+        <form id="favoriten-filter-form" class="filter-form" autocomplete="off">
+          <div class="filter-row filter-row-compact">
+            <label class="field field-name">
+              <span>Name</span>
+              <input type="search" id="filter-name" name="name" placeholder="Name / Titel" />
+            </label>
+            <label class="field field-evoid">
+              <span>EVOID</span>
+              <input type="search" id="filter-evoid" name="evoid" placeholder="ID" />
+            </label>
+            <label class="field field-city">
+              <span>Ort</span>
+              <input type="search" id="filter-city" name="city" placeholder="z. B. Wien" />
+            </label>
+            <label class="field">
+              <span>Hauptfach</span>
+              <input type="search" id="filter-spec" name="spec" placeholder="z. B. Pneumologie" />
+            </label>
+          </div>
+          <div class="filter-actions">
+            <button type="button" id="btn-reset" class="btn btn-secondary btn-compact">Filter zurücksetzen</button>
+            <label class="favoriten-view-toggle">
+              <input type="checkbox" id="view-group-only" />
+              Nur gespeicherte Ärzte dieser Gruppe
+            </label>
+          </div>
+        </form>
+      </section>
+
+      <section class="results" aria-label="Ärzteliste Favoriten">
+        <div class="results-toolbar">
+          <p id="results-summary">Keine Daten geladen.</p>
+          <div class="results-toolbar-actions">
+            <label class="page-size">
+              <span>Zeilen pro Seite</span>
+              <select id="page-size">
+                <option value="25">25</option>
+                <option value="50" selected>50</option>
+                <option value="100">100</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table id="favoriten-table" class="favoriten-table">
+            <thead>
+              <tr>
+                <th class="col-check" scope="col">
+                  <input type="checkbox" id="check-page" title="Seite markieren" aria-label="Alle auf dieser Seite markieren" />
+                </th>
+                <th data-sort="title">Titel</th>
+                <th data-sort="firstname">Vorname</th>
+                <th data-sort="lastname">Nachname</th>
+                <th data-sort="specialization">Hauptfach</th>
+                <th data-sort="additionalspecialization">Zusatzfach</th>
+                <th data-sort="city">Ort</th>
+                <th class="col-remove" scope="col">Gruppe</th>
+              </tr>
+            </thead>
+            <tbody id="favoriten-body">
+              <tr>
+                <td colspan="8" class="empty">Daten werden geladen…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <nav class="pagination" aria-label="Seitennavigation">
+          <button type="button" id="page-prev" class="btn btn-secondary" disabled>Zurück</button>
+          <span id="page-info">Seite 1</span>
+          <button type="button" id="page-next" class="btn btn-secondary" disabled>Weiter</button>
+        </nav>
       </section>
     </main>
 
@@ -63,15 +196,5 @@
         <a href="/datenquellen.html">Datenquellen und rechtliche Hinweise</a><span class="footer-legal-sep">·</span><a href="/datenschutz.html">Datenschutzerklärung</a>
       </p>
     </footer>
-    <script>
-      document.getElementById('btn-logout')?.addEventListener('click', async () => {
-        try {
-          await fetch('/api/logout', { method: 'POST', credentials: 'same-origin' });
-        } catch {
-          // still redirect
-        }
-        window.location.href = '/login';
-      });
-    </script>
   </body>
 </html>
