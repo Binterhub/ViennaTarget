@@ -1909,6 +1909,12 @@ td.empty {
   word-break: break-word;
 }
 
+/* Author display:grid beats UA [hidden]{display:none} — force collapse until „mehr …“. */
+.detail-fff-line.is-extra[hidden],
+.detail-fff-line[hidden] {
+  display: none !important;
+}
+
 .detail-fff-title-row {
   display: inline-flex;
   align-items: baseline;
