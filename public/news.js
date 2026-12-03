@@ -1,7 +1,8 @@
 'use strict';
 
 /**
- * News · Delta Trace — interval register from today.
+ * News · Delta Trace — PubMed publications in the selected window from today.
+ * Corpus: Fokus HCPs that already have an ORCID.
  */
 (function () {
   const RANGES = {
@@ -13,12 +14,37 @@
     '1y': { label: '1 Jahr', months: 12 },
   };
 
+  const PAGE_SIZE = 25;
+  const PAGER_THRESHOLD = 100;
+
+  const state = {
+    range: '1w',
+    page: 1,
+    total: 0,
+    pages: 1,
+    loading: false,
+    requestId: 0,
+  };
+
   const el = {
     tabs: document.getElementById('news-range-tabs'),
     panel: document.getElementById('news-panel'),
     window: document.getElementById('news-window'),
     logout: document.getElementById('btn-logout'),
+    meta: document.getElementById('news-pub-meta'),
+    status: document.getElementById('news-pub-status'),
+    list: document.getElementById('news-pub-list'),
+    pager: document.getElementById('news-pub-pager'),
+    empty: document.getElementById('news-pub-empty'),
   };
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
   function formatDe(date) {
     try {
@@ -29,6 +55,20 @@
       });
     } catch {
       return date.toISOString().slice(0, 10);
+    }
+  }
+
+  function formatPubDate(iso) {
+    const t = Date.parse(iso || '');
+    if (!Number.isFinite(t)) return String(iso || '').slice(0, 10);
+    try {
+      return new Date(t).toLocaleDateString('de-AT', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+    } catch {
+      return String(iso || '').slice(0, 10);
     }
   }
 
@@ -47,29 +87,175 @@
     return { start, end, label: meta.label };
   }
 
-  function setRange(key) {
-    const id = RANGES[key] ? key : '1w';
-    const bounds = rangeBounds(id);
-    if (el.window) {
-      el.window.textContent = `Zeitfenster: ${formatDe(bounds.start)} – ${formatDe(bounds.end)} (${bounds.label})`;
-    }
+  function syncTabUi(id) {
     if (!el.tabs) return;
     el.tabs.querySelectorAll('[role="tab"]').forEach((tab) => {
       const active = tab.getAttribute('data-range') === id;
       tab.setAttribute('aria-selected', active ? 'true' : 'false');
       tab.tabIndex = active ? 0 : -1;
       tab.classList.toggle('is-active', active);
-      if (active && el.panel) {
-        el.panel.setAttribute('aria-labelledby', tab.id);
-      }
+      if (active && el.panel) el.panel.setAttribute('aria-labelledby', tab.id);
     });
+  }
+
+  function syncUrl() {
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set('range', id);
+      url.searchParams.set('range', state.range);
+      if (state.page > 1) url.searchParams.set('page', String(state.page));
+      else url.searchParams.delete('page');
       window.history.replaceState({}, '', url.pathname + url.search);
     } catch {
       // ignore
     }
+  }
+
+  function setStatus(message, { error = false } = {}) {
+    if (!el.status) return;
+    if (!message) {
+      el.status.hidden = true;
+      el.status.textContent = '';
+      el.status.classList.remove('is-error');
+      return;
+    }
+    el.status.hidden = false;
+    el.status.textContent = message;
+    el.status.classList.toggle('is-error', Boolean(error));
+  }
+
+  function renderItems(items) {
+    if (!el.list) return;
+    if (!items.length) {
+      el.list.hidden = true;
+      el.list.innerHTML = '';
+      return;
+    }
+    el.list.hidden = false;
+    el.list.innerHTML = items
+      .map((item) => {
+        const title = escapeHtml(item.title || 'Ohne Titel');
+        const href = escapeHtml(item.url || '#');
+        const date = escapeHtml(formatPubDate(item.datePublished));
+        const journal = escapeHtml(item.journal || '');
+        const name = escapeHtml(item.name || '');
+        const orcid = escapeHtml(item.orcid || '');
+        const evoid = escapeHtml(item.evoid || '');
+        const metaParts = [date, journal, name].filter(Boolean);
+        return `<li class="news-pub-item">
+          <a class="news-pub-title" href="${href}" target="_blank" rel="noopener noreferrer">${title}</a>
+          <p class="news-pub-meta-line">${metaParts.join(' · ')}</p>
+          <p class="news-pub-person">${
+            orcid
+              ? `<a href="https://orcid.org/${orcid}" target="_blank" rel="noopener noreferrer">ORCID ${orcid}</a>`
+              : ''
+          }${evoid ? `<span class="news-pub-evoid">EVO-ID ${evoid}</span>` : ''}</p>
+        </li>`;
+      })
+      .join('');
+  }
+
+  function renderPager() {
+    if (!el.pager) return;
+    const show = state.total >= PAGER_THRESHOLD && state.pages > 1;
+    if (!show) {
+      el.pager.hidden = true;
+      el.pager.innerHTML = '';
+      return;
+    }
+    el.pager.hidden = false;
+    const prevDisabled = state.page <= 1 ? ' disabled' : '';
+    const nextDisabled = state.page >= state.pages ? ' disabled' : '';
+    el.pager.innerHTML = `
+      <button type="button" class="news-pager-btn" data-page="prev"${prevDisabled}>Zurück</button>
+      <span class="news-pager-status">Seite ${state.page} / ${state.pages}</span>
+      <button type="button" class="news-pager-btn" data-page="next"${nextDisabled}>Weiter</button>
+    `;
+  }
+
+  async function loadPublications() {
+    const reqId = ++state.requestId;
+    state.loading = true;
+    if (el.empty) el.empty.hidden = true;
+    if (el.list) {
+      el.list.hidden = true;
+      el.list.innerHTML = '';
+    }
+    if (el.pager) el.pager.hidden = true;
+    setStatus('PubMed-Einträge werden geladen…');
+    if (el.meta) el.meta.textContent = '';
+
+    try {
+      const qs = new URLSearchParams({
+        range: state.range,
+        page: String(state.page),
+        pageSize: String(PAGE_SIZE),
+      });
+      const res = await fetch(`/api/news/publications?${qs}`, {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (reqId !== state.requestId) return;
+      if (res.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+      const data = await res.json();
+      if (reqId !== state.requestId) return;
+      if (!res.ok || !data || data.success === false) {
+        throw new Error((data && data.error) || 'Laden fehlgeschlagen.');
+      }
+
+      state.total = Number(data.total) || 0;
+      state.pages = Number(data.pages) || 1;
+      state.page = Number(data.page) || 1;
+
+      const bounds = rangeBounds(state.range);
+      if (el.window) {
+        el.window.textContent = `Zeitfenster: ${formatDe(bounds.start)} – ${formatDe(bounds.end)} (${bounds.label})`;
+      }
+      if (el.meta) {
+        const corpus = Number(data.corpusSize) || 0;
+        el.meta.textContent = state.total
+          ? `${state.total.toLocaleString('de-AT')} PubMed-Treffer · ${corpus} ORCID-HCPs`
+          : `${corpus} ORCID-HCPs geprüft`;
+      }
+
+      const items = Array.isArray(data.items) ? data.items : [];
+      if (!state.total) {
+        setStatus('');
+        if (el.empty) el.empty.hidden = false;
+        renderItems([]);
+        renderPager();
+      } else {
+        setStatus('');
+        if (el.empty) el.empty.hidden = true;
+        renderItems(items);
+        renderPager();
+      }
+      syncUrl();
+    } catch (err) {
+      if (reqId !== state.requestId) return;
+      setStatus(err.message || 'Publikationen konnten nicht geladen werden.', { error: true });
+      if (el.empty) el.empty.hidden = true;
+      renderItems([]);
+      renderPager();
+    } finally {
+      if (reqId === state.requestId) state.loading = false;
+    }
+  }
+
+  function setRange(key, { resetPage = true } = {}) {
+    const id = RANGES[key] ? key : '1w';
+    state.range = id;
+    if (resetPage) state.page = 1;
+    const bounds = rangeBounds(id);
+    if (el.window) {
+      el.window.textContent = `Zeitfenster: ${formatDe(bounds.start)} – ${formatDe(bounds.end)} (${bounds.label})`;
+    }
+    syncTabUi(id);
+    syncUrl();
+    loadPublications();
   }
 
   function bindTabs() {
@@ -100,14 +286,37 @@
     });
   }
 
-  function initialRange() {
+  function bindPager() {
+    if (!el.pager) return;
+    el.pager.addEventListener('click', (event) => {
+      const btn = event.target && event.target.closest
+        ? event.target.closest('[data-page]')
+        : null;
+      if (!btn || btn.disabled) return;
+      const which = btn.getAttribute('data-page');
+      if (which === 'prev' && state.page > 1) {
+        state.page -= 1;
+        loadPublications();
+      } else if (which === 'next' && state.page < state.pages) {
+        state.page += 1;
+        loadPublications();
+      }
+    });
+  }
+
+  function initialState() {
+    let range = '1w';
+    let page = 1;
     try {
-      const q = new URLSearchParams(window.location.search).get('range');
-      if (q && RANGES[q]) return q;
+      const qs = new URLSearchParams(window.location.search);
+      const qRange = qs.get('range');
+      if (qRange && RANGES[qRange]) range = qRange;
+      const qPage = Number(qs.get('page'));
+      if (Number.isFinite(qPage) && qPage >= 1) page = Math.floor(qPage);
     } catch {
       // ignore
     }
-    return '1w';
+    return { range, page };
   }
 
   if (el.logout) {
@@ -122,5 +331,8 @@
   }
 
   bindTabs();
-  setRange(initialRange());
+  bindPager();
+  const init = initialState();
+  state.page = init.page;
+  setRange(init.range, { resetPage: false });
 })();

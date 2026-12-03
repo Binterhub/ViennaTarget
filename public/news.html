@@ -12,8 +12,8 @@
     />
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
-    <link rel="stylesheet" href="/styles.css?v=news-1" />
-    <script src="/news.js?v=news-1" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=news-2" />
+    <script src="/news.js?v=news-2" defer></script>
   </head>
   <body class="news-page">
     <header class="site-header">
@@ -81,11 +81,21 @@
         aria-labelledby="tab-1w"
       >
         <p class="news-window" id="news-window" aria-live="polite"></p>
-        <div class="news-empty" id="news-empty">
-          <p class="news-empty-title">Noch keine Einträge in diesem Fenster</p>
-          <p class="news-empty-copy">
-            Delta Trace zeigt hier künftig die relevanten Änderungen für den gewählten Zeitraum.
-          </p>
+
+        <div class="news-section" id="news-publications">
+          <div class="news-section-head">
+            <h2 class="news-section-title">Publikationen</h2>
+            <p class="news-section-meta" id="news-pub-meta"></p>
+          </div>
+          <p class="news-status" id="news-pub-status" aria-live="polite">PubMed-Einträge werden geladen…</p>
+          <ol class="news-pub-list" id="news-pub-list" hidden></ol>
+          <nav class="news-pager" id="news-pub-pager" hidden aria-label="Seiten"></nav>
+          <div class="news-empty" id="news-pub-empty" hidden>
+            <p class="news-empty-title">Keine Publikationen in diesem Fenster</p>
+            <p class="news-empty-copy">
+              Im gewählten Zeitraum gibt es keine PubMed-Einträge für Fokus-HCPs mit ORCID.
+            </p>
+          </div>
         </div>
       </section>
     </main>

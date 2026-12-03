@@ -9,6 +9,14 @@ const { DataMatcherClient } = require('./src/datamatcher');
 const { getMockPayload } = require('./src/fixtures');
 const { findProjectsByOrcid, normalizeOrcid } = require('./src/fwf');
 const {
+  RANGE_DEFS,
+  orcidCorpusDoctors,
+  doctorEvoid,
+  collectPublicationItems,
+  filterByRange,
+  paginate,
+} = require('./src/newsFeed');
+const {
   isAuthenticated,
   createSessionCookie,
   clearSessionCookie,
@@ -264,6 +272,93 @@ app.get('/api/doctors', apiLimiter, requireAuth, async (_req, res) => {
       stale: false,
       warning: null,
       error: err.message || 'Daten konnten nicht geladen werden.',
+    });
+  }
+});
+
+/** Aggregated PubMed feed for ORCID-scoped Fokus HCPs (News · Delta Trace). */
+let newsPubsCache = null;
+let newsPubsInflight = null;
+const NEWS_PUBS_TTL_MS = 20 * 60 * 1000;
+
+async function loadNewsPublicationCorpus() {
+  if (newsPubsCache && Date.now() < newsPubsCache.expiresAt) {
+    return newsPubsCache;
+  }
+  if (newsPubsInflight) return newsPubsInflight;
+
+  newsPubsInflight = (async () => {
+    const data = await loadDoctors();
+    const corpus = orcidCorpusDoctors(data.doctors || []);
+    const evoids = corpus.map((d) => doctorEvoid(d)).filter(Boolean);
+    const related = evoids.length
+      ? await client.fetchRelatedForEvoids(evoids)
+      : { doctors: [] };
+    const items = collectPublicationItems(corpus, related.doctors || []);
+    const payload = {
+      items,
+      corpusSize: corpus.length,
+      relatedRows: Array.isArray(related.doctors) ? related.doctors.length : 0,
+      fetchedAt: new Date().toISOString(),
+      expiresAt: Date.now() + NEWS_PUBS_TTL_MS,
+    };
+    newsPubsCache = payload;
+    return payload;
+  })();
+
+  try {
+    return await newsPubsInflight;
+  } finally {
+    newsPubsInflight = null;
+  }
+}
+
+/**
+ * News · Delta Trace Publikationen for the selected register window.
+ * GET /api/news/publications?range=1w&page=1&pageSize=25
+ * Scoped to Fokus HCPs that already have an ORCID.
+ */
+app.get('/api/news/publications', apiLimiter, requireAuth, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  const rangeKey = String((req.query && req.query.range) || '1w').trim();
+  if (!RANGE_DEFS[rangeKey]) {
+    return res.status(400).json({
+      success: false,
+      items: [],
+      total: 0,
+      error: 'Ungültiges Zeitintervall.',
+    });
+  }
+  const page = Number(req.query && req.query.page) || 1;
+  const pageSize = Number(req.query && req.query.pageSize) || 25;
+  try {
+    const corpus = await loadNewsPublicationCorpus();
+    const { bounds, items: filtered } = filterByRange(corpus.items, rangeKey);
+    const pageData = paginate(filtered, page, pageSize);
+    return res.json({
+      success: true,
+      range: bounds.key,
+      rangeLabel: bounds.label,
+      from: bounds.start.toISOString(),
+      to: bounds.end.toISOString(),
+      corpusSize: corpus.corpusSize,
+      relatedRows: corpus.relatedRows,
+      fetchedAt: corpus.fetchedAt,
+      cached: Date.now() < (corpus.expiresAt || 0),
+      total: pageData.total,
+      page: pageData.page,
+      pageSize: pageData.pageSize,
+      pages: pageData.pages,
+      items: pageData.items,
+      error: null,
+    });
+  } catch (err) {
+    const status = err.status || 502;
+    return res.status(status).json({
+      success: false,
+      items: [],
+      total: 0,
+      error: err.message || 'News-Publikationen konnten nicht geladen werden.',
     });
   }
 });

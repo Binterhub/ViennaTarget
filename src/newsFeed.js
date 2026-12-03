@@ -1,0 +1,176 @@
+'use strict';
+
+const { normalizeOrcid } = require('./fwf');
+
+const RANGE_DEFS = {
+  '1w': { label: '1 Woche', days: 7 },
+  '2w': { label: '2 Wochen', days: 14 },
+  '1m': { label: '1 Monat', months: 1 },
+  '2m': { label: '2 Monate', months: 2 },
+  '6m': { label: '6 Monate', months: 6 },
+  '1y': { label: '1 Jahr', months: 12 },
+};
+
+function startOfDay(d) {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+
+function endOfDay(d) {
+  const x = new Date(d);
+  x.setHours(23, 59, 59, 999);
+  return x;
+}
+
+function rangeBounds(rangeKey, now = new Date()) {
+  const key = RANGE_DEFS[rangeKey] ? rangeKey : '1w';
+  const meta = RANGE_DEFS[key];
+  const end = endOfDay(now);
+  const start = startOfDay(now);
+  if (meta.days) start.setDate(start.getDate() - meta.days);
+  else if (meta.months) start.setMonth(start.getMonth() - meta.months);
+  return { key, label: meta.label, start, end, startMs: start.getTime(), endMs: end.getTime() };
+}
+
+function doctorOrcid(doc) {
+  if (!doc || typeof doc !== 'object') return '';
+  const raw = doc.orcid || doc.ORCID || doc.Orcid || '';
+  return normalizeOrcid(raw);
+}
+
+function doctorDisplayName(doc) {
+  if (!doc || typeof doc !== 'object') return '';
+  const title = String(doc.title || doc.Title || '').trim();
+  const given = String(doc.firstname || doc.firstName || doc.FirstName || '').trim();
+  const family = String(doc.lastname || doc.lastName || doc.LastName || '').trim();
+  const person = [given, family].filter(Boolean).join(' ');
+  return [title, person].filter(Boolean).join(' ').trim();
+}
+
+function doctorEvoid(doc) {
+  if (!doc || typeof doc !== 'object') return '';
+  return String(doc.evoid == null ? doc.evoId || '' : doc.evoid).trim();
+}
+
+function pubmedDateMs(item) {
+  const raw = String(
+    (item && (item.datePublished || item.DatePublished)) || ''
+  ).trim();
+  if (!raw) return 0;
+  const t = Date.parse(raw);
+  return Number.isFinite(t) ? t : 0;
+}
+
+function pubmedId(item) {
+  if (!item || typeof item !== 'object') return '';
+  const id = item.pubMedID || item.PubMedID || item.pubmedid || item.id;
+  return id == null || id === '' ? '' : String(id);
+}
+
+function pubmedHref(item) {
+  const direct = String((item && (item.url || item.URL)) || '').trim();
+  if (direct) return direct;
+  const id = pubmedId(item);
+  return id ? `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(id)}/` : '';
+}
+
+/**
+ * Doctors in the live Fokus corpus that already carry an ORCID.
+ * @param {object[]} doctors
+ */
+function orcidCorpusDoctors(doctors) {
+  return (doctors || []).filter((d) => doctorOrcid(d) && doctorEvoid(d));
+}
+
+/**
+ * Flatten PubMed rows from related enrichment onto doctor meta; dedupe by PubMed ID.
+ * @param {object[]} doctorsWithOrcid
+ * @param {object[]} relatedRows
+ */
+function collectPublicationItems(doctorsWithOrcid, relatedRows) {
+  const metaByEvoid = new Map();
+  for (const doc of doctorsWithOrcid || []) {
+    const evoid = doctorEvoid(doc);
+    if (!evoid) continue;
+    metaByEvoid.set(evoid, {
+      evoid,
+      orcid: doctorOrcid(doc),
+      name: doctorDisplayName(doc),
+      city: String(doc.city || '').trim(),
+    });
+  }
+
+  const byPubId = new Map();
+  for (const row of relatedRows || []) {
+    const evoid = String(row && row.evoid != null ? row.evoid : '').trim();
+    if (!evoid) continue;
+    const meta = metaByEvoid.get(evoid);
+    if (!meta) continue;
+    const pubs = Array.isArray(row.pubmed) ? row.pubmed : [];
+    for (const p of pubs) {
+      if (!p || typeof p !== 'object') continue;
+      const id = pubmedId(p);
+      const dateMs = pubmedDateMs(p);
+      if (!id || !dateMs) continue;
+      const href = pubmedHref(p);
+      if (!href) continue;
+      const existing = byPubId.get(id);
+      // Keep newest-facing meta; prefer first seen doctor if same paper shared.
+      if (existing) {
+        if (!existing.authors.includes(meta.name) && meta.name) {
+          existing.authors.push(meta.name);
+        }
+        continue;
+      }
+      byPubId.set(id, {
+        pubMedID: id,
+        title: String(p.title || p.Title || '').trim(),
+        journal: String(p.journalFull || p.journal || '').trim(),
+        datePublished: String(p.datePublished || p.DatePublished || '').trim(),
+        dateMs,
+        url: href,
+        evoid: meta.evoid,
+        orcid: meta.orcid,
+        name: meta.name,
+        city: meta.city,
+        authors: meta.name ? [meta.name] : [],
+      });
+    }
+  }
+
+  return Array.from(byPubId.values()).sort((a, b) => b.dateMs - a.dateMs);
+}
+
+function filterByRange(items, rangeKey, now = new Date()) {
+  const bounds = rangeBounds(rangeKey, now);
+  const filtered = (items || []).filter(
+    (item) => item.dateMs >= bounds.startMs && item.dateMs <= bounds.endMs
+  );
+  return { bounds, items: filtered };
+}
+
+function paginate(items, page, pageSize) {
+  const total = items.length;
+  const size = Math.max(1, Math.min(100, Number(pageSize) || 25));
+  const pages = Math.max(1, Math.ceil(total / size) || 1);
+  const p = Math.min(pages, Math.max(1, Number(page) || 1));
+  const start = (p - 1) * size;
+  return {
+    total,
+    page: p,
+    pageSize: size,
+    pages,
+    items: items.slice(start, start + size),
+  };
+}
+
+module.exports = {
+  RANGE_DEFS,
+  rangeBounds,
+  orcidCorpusDoctors,
+  doctorEvoid,
+  collectPublicationItems,
+  filterByRange,
+  paginate,
+};
