@@ -23,6 +23,8 @@ const state = {
   rows: [],
   brandOptions: [],
   brandFilter: '',
+  /** When set, row matching uses brandname (shortcut CTAs / ?brand=). */
+  brandNameFilter: '',
   productFocus: DEFAULT_PRODUCT_FOCUS,
   sortKey: 'score',
   sortDir: 'desc',
@@ -283,7 +285,6 @@ function rebuildBrandOptions() {
       compareDe(a.activeingredient, b.activeingredient)
   );
   if (el.brandFilter) {
-    const current = state.brandFilter;
     const options = ['<option value="">Alle Brands</option>'].concat(
       state.brandOptions.map(
         (b) =>
@@ -293,9 +294,17 @@ function rebuildBrandOptions() {
       )
     );
     el.brandFilter.innerHTML = options.join('');
-    if (current && state.brandOptions.some((b) => brandOptionKey(b) === current)) {
-      el.brandFilter.value = current;
-      state.brandFilter = current;
+    // Prefer named shortcut (Curosurf/Envarsus) so brandid variance never drops the filter.
+    const named = findBrandOptionByBrandName(state.brandNameFilter);
+    if (named) {
+      const key = brandOptionKey(named);
+      state.brandFilter = key;
+      el.brandFilter.value = key;
+    } else if (
+      state.brandFilter &&
+      state.brandOptions.some((b) => brandOptionKey(b) === state.brandFilter)
+    ) {
+      el.brandFilter.value = state.brandFilter;
     } else {
       el.brandFilter.value = '';
       state.brandFilter = '';
@@ -313,9 +322,18 @@ function findBrandOptionByBrandName(brandName) {
   );
 }
 
+function brandMatchesActiveFilter(brand) {
+  if (state.brandNameFilter) {
+    const want = normalize(state.brandNameFilter);
+    const name = normalize(brand && brand.brandname);
+    return name === want || name.includes(want);
+  }
+  if (!state.brandFilter) return true;
+  return brandOptionKey(brand) === state.brandFilter;
+}
+
 function syncShortcutBrandButton(brandName, buttons) {
-  const match = findBrandOptionByBrandName(brandName);
-  const active = Boolean(match && state.brandFilter === brandOptionKey(match));
+  const active = normalize(state.brandNameFilter) === normalize(brandName);
   buttons.forEach((btn) => {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -333,7 +351,9 @@ function syncMarkenUrl() {
     url.searchParams.delete('ingredient');
     const selected =
       state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) || null;
-    const brandName = selected ? text(selected.brandname).trim() : '';
+    const brandName =
+      text(state.brandNameFilter).trim() ||
+      (selected ? text(selected.brandname).trim() : '');
     if (brandName) url.searchParams.set('brand', brandName);
     else url.searchParams.delete('brand');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
@@ -346,6 +366,7 @@ function syncMarkenUrl() {
 function applyNamedBrandFilter(brandName, focusId, { render = true } = {}) {
   const nextFocus = PRODUCT_FOCI[focusId] ? focusId : state.productFocus;
   state.productFocus = nextFocus;
+  state.brandNameFilter = text(brandName).trim();
   try {
     sessionStorage.setItem('neotarget-product-focus', nextFocus);
   } catch {
@@ -361,6 +382,7 @@ function applyNamedBrandFilter(brandName, focusId, { render = true } = {}) {
     state.brandFilter = key;
     el.brandFilter.value = key;
   } else if (el.brandFilter) {
+    // Keep brandNameFilter so rows still match once API scores arrive.
     state.brandFilter = '';
     el.brandFilter.value = '';
   }
@@ -379,8 +401,7 @@ function applyCurosurfBrandFilter({ render = true } = {}) {
   applyNamedBrandFilter('Curosurf', 'poractant', { render });
 }
 
-function applyDefaultBrandFilter() {
-  rebuildBrandOptions();
+function readBrandHintsFromUrl() {
   let brandHint = '';
   let ingredientHint = '';
   try {
@@ -391,6 +412,27 @@ function applyDefaultBrandFilter() {
     brandHint = '';
     ingredientHint = '';
   }
+  return { brandHint, ingredientHint };
+}
+
+/** Map CTA / ?brand= to the product focus that owns that brand corpus. */
+function focusIdForBrandHint(brandHint, ingredientHint = '') {
+  const brand = normalize(brandHint);
+  const ingredient = normalize(ingredientHint);
+  if (brand === 'curosurf' || ingredient.includes('poractant')) return 'poractant';
+  if (
+    brand === 'envarsus' ||
+    ingredient === 'tacrolimus' ||
+    ingredient.includes('tacrolimus')
+  ) {
+    return 'tacrolimus';
+  }
+  return '';
+}
+
+function applyDefaultBrandFilter() {
+  rebuildBrandOptions();
+  const { brandHint, ingredientHint } = readBrandHintsFromUrl();
   // Prefer ?brand=… shortcuts; keep legacy ?ingredient=Tacrolimus → Envarsus.
   if (
     normalize(brandHint) === 'envarsus' ||
@@ -406,6 +448,7 @@ function applyDefaultBrandFilter() {
   const meta = activeProductFocusMeta();
   const preferIngredient = normalize(meta.preferIngredient);
   const preferBrand = normalize(meta.preferBrand);
+  state.brandNameFilter = '';
   const match =
     state.brandOptions.find((b) => normalize(b.brandname) === preferBrand) ||
     state.brandOptions.find(
@@ -419,6 +462,7 @@ function applyDefaultBrandFilter() {
     const key = brandOptionKey(match);
     state.brandFilter = key;
     el.brandFilter.value = key;
+    state.brandNameFilter = text(match.brandname).trim();
   }
   syncBrandShortcutButtons();
 }
@@ -430,7 +474,7 @@ function buildRows() {
     const brands = normalizeBrandEntries(doc.brands);
     if (!brands.length) continue;
     for (const brand of brands) {
-      if (state.brandFilter && brandOptionKey(brand) !== state.brandFilter) continue;
+      if (!brandMatchesActiveFilter(brand)) continue;
       rows.push({
         title: text(doc.title).trim(),
         firstname: text(doc.firstname).trim(),
@@ -560,8 +604,14 @@ function renderTable() {
   if (el.btnExportXlsx) el.btnExportXlsx.disabled = state.rows.length === 0;
   if (el.resultsSummary) {
     const brandLabel =
-      state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) || null;
-    const brandText = brandLabel ? brandOptionLabel(brandLabel) : 'alle Brands';
+      state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) ||
+      findBrandOptionByBrandName(state.brandNameFilter) ||
+      null;
+    const brandText = brandLabel
+      ? brandOptionLabel(brandLabel)
+      : state.brandNameFilter
+        ? state.brandNameFilter
+        : 'alle Brands';
     el.resultsSummary.textContent = state.rows.length
       ? `${state.rows.length} Zeilen · Filter: ${brandText}`
       : `Keine Marken-Treffer · Filter: ${brandText}`;
@@ -624,10 +674,23 @@ async function fetchRelatedBatch(evoids) {
   return Array.isArray(data.doctors) ? data.doctors : [];
 }
 
-async function enrichAllBrands(doctors) {
+async function enrichBrandChunk(byId, chunk) {
+  const rows = await fetchRelatedBatch(chunk);
+  for (const row of rows) {
+    const key = doctorKey(row);
+    const doc = byId.get(key);
+    if (!doc) continue;
+    doc.brands = normalizeBrandEntries(row.brands);
+  }
+}
+
+/**
+ * Enrich related/brands from API. When a focus is prioritized (Curosurf→Poractant,
+ * Envarsus→Tacrolimus), load that corpus first, then continue the rest.
+ */
+async function enrichAllBrands(doctors, { priorityFocusId = '', onPriorityReady = null } = {}) {
   const byId = new Map(doctors.map((d) => [doctorKey(d), d]));
   const ids = [...byId.keys()].filter(Boolean);
-  // Prefer brands already present (mock / related payloads).
   let already = 0;
   for (const doc of doctors) {
     if (normalizeBrandEntries(doc.brands).length) already += 1;
@@ -635,27 +698,50 @@ async function enrichAllBrands(doctors) {
   const need = ids.filter((id) => !normalizeBrandEntries(byId.get(id).brands).length);
   if (!need.length) {
     setLoading(false);
-    return doctors;
+    return [...byId.values()];
   }
 
-  setLoading(true, 'Marken-Scores werden geladen…', `Fortschritt: 0 / ${need.length}`);
-  let done = 0;
-  for (let i = 0; i < need.length; i += RELATED_BATCH) {
-    const chunk = need.slice(i, i + RELATED_BATCH);
-    const rows = await fetchRelatedBatch(chunk);
-    for (const row of rows) {
-      const key = doctorKey(row);
-      const doc = byId.get(key);
-      if (!doc) continue;
-      doc.brands = normalizeBrandEntries(row.brands);
+  const priorityNeed = [];
+  const restNeed = [];
+  if (PRODUCT_FOCI[priorityFocusId]) {
+    const prevFocus = state.productFocus;
+    state.productFocus = priorityFocusId;
+    for (const id of need) {
+      const doc = byId.get(id);
+      if (doc && matchesActiveProductFocus(doc)) priorityNeed.push(id);
+      else restNeed.push(id);
     }
-    done += chunk.length;
-    setLoading(
-      true,
-      'Marken-Scores werden geladen…',
-      `Fortschritt: ${Math.min(done, need.length)} / ${need.length}` +
-        (already ? ` · ${already} bereits vorhanden` : '')
-    );
+    state.productFocus = prevFocus;
+  } else {
+    restNeed.push(...need);
+  }
+
+  const total = need.length;
+  let done = 0;
+  setLoading(true, 'Marken-Scores werden geladen…', `Fortschritt: 0 / ${total}`);
+
+  async function runQueue(queue, label) {
+    for (let i = 0; i < queue.length; i += RELATED_BATCH) {
+      const chunk = queue.slice(i, i + RELATED_BATCH);
+      await enrichBrandChunk(byId, chunk);
+      done += chunk.length;
+      setLoading(
+        true,
+        label,
+        `Fortschritt: ${Math.min(done, total)} / ${total}` +
+          (already ? ` · ${already} bereits vorhanden` : '')
+      );
+    }
+  }
+
+  if (priorityNeed.length) {
+    await runQueue(priorityNeed, 'Marken-Scores (Fokus) werden geladen…');
+    if (typeof onPriorityReady === 'function') {
+      onPriorityReady([...byId.values()]);
+    }
+  }
+  if (restNeed.length) {
+    await runQueue(restNeed, 'Marken-Scores werden geladen…');
   }
   setLoading(false);
   return [...byId.values()];
@@ -665,8 +751,39 @@ async function loadPage() {
   showBanner('');
   setLoading(true, 'Ärztedaten werden geladen…', 'Fortschritt: Corpus');
   try {
+    const { brandHint, ingredientHint } = readBrandHintsFromUrl();
+    const priorityFocusId = focusIdForBrandHint(brandHint, ingredientHint);
+    if (priorityFocusId) {
+      state.productFocus = priorityFocusId;
+      try {
+        sessionStorage.setItem('neotarget-product-focus', priorityFocusId);
+      } catch {
+        // ignore
+      }
+      syncProductFocusUi();
+    }
+
     const doctors = await fetchDoctors();
-    state.doctors = await enrichAllBrands(doctors);
+    state.doctors = doctors;
+
+    const paintShortcutScores = () => {
+      applyDefaultBrandFilter();
+      renderTable();
+      const focusCount = state.doctors.filter((d) => matchesActiveProductFocus(d)).length;
+      const withBrands = state.doctors.filter(
+        (d) => matchesActiveProductFocus(d) && normalizeBrandEntries(d.brands).length
+      ).length;
+      showBanner(
+        withBrands
+          ? `${withBrands} / ${focusCount} Fokus-HCPs mit Brand-Scores (API) · Rest wird nachgeladen…`
+          : 'Fokus geladen — warte auf Brand-Scores…'
+      );
+    };
+
+    state.doctors = await enrichAllBrands(doctors, {
+      priorityFocusId,
+      onPriorityReady: priorityFocusId ? paintShortcutScores : null,
+    });
     applyDefaultBrandFilter();
     renderTable();
     const withBrands = state.doctors.filter((d) => normalizeBrandEntries(d.brands).length)
@@ -693,6 +810,10 @@ function bindEvents() {
   } catch {
     // ignore
   }
+  // Deep-link CTAs win over a stale session focus (Curosurf → Poractant).
+  const { brandHint, ingredientHint } = readBrandHintsFromUrl();
+  const hintFocus = focusIdForBrandHint(brandHint, ingredientHint);
+  if (hintFocus) state.productFocus = hintFocus;
   syncProductFocusUi();
   initDoctorDetailModule();
   Detail.bindChrome();
@@ -713,6 +834,9 @@ function bindEvents() {
   if (el.brandFilter) {
     el.brandFilter.addEventListener('change', () => {
       state.brandFilter = el.brandFilter.value || '';
+      const selected =
+        state.brandOptions.find((b) => brandOptionKey(b) === state.brandFilter) || null;
+      state.brandNameFilter = selected ? text(selected.brandname).trim() : '';
       syncBrandShortcutButtons();
       syncMarkenUrl();
       renderTable();
