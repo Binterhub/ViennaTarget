@@ -96,6 +96,19 @@
     }
   }
 
+  /** Title + Vorname normal; Nachname bold. Falls back to full name. */
+  function formatAuthorNameHtml(item) {
+    const family = escapeHtml(text(item && item.lastname).trim());
+    const given = escapeHtml(text(item && item.firstname).trim());
+    const title = escapeHtml(text(item && item.nameTitle).trim());
+    if (family) {
+      const lead = [title, given].filter(Boolean).join(' ');
+      const bold = `<span class="news-pub-author-family">${family}</span>`;
+      return lead ? `${lead} ${bold}` : bold;
+    }
+    return escapeHtml(text(item && item.name).trim());
+  }
+
   function formatPubDate(iso) {
     const t = Date.parse(iso || '');
     if (!Number.isFinite(t)) return String(iso || '').slice(0, 10);
@@ -265,13 +278,13 @@
         const href = escapeHtml(item.url || '#');
         const date = escapeHtml(formatPubDate(item.datePublished));
         const journal = escapeHtml(item.journal || '');
-        const name = escapeHtml(item.name || '');
+        const nameInner = formatAuthorNameHtml(item);
         const evoid = escapeHtml(text(item.evoid).trim());
         const metaBits = [date, journal].filter(Boolean).join(' · ');
-        const nameHtml = name
+        const nameHtml = nameInner
           ? evoid
-            ? `<button type="button" class="news-pub-author" data-open-doctor="${evoid}">${name}</button>`
-            : `<span class="news-pub-author-static">${name}</span>`
+            ? `<button type="button" class="news-pub-author" data-open-doctor="${evoid}">${nameInner}</button>`
+            : `<span class="news-pub-author-static">${nameInner}</span>`
           : '';
         return `<li class="news-pub-item">
           <a class="news-pub-title" href="${href}" target="_blank" rel="noopener noreferrer">${title}</a>

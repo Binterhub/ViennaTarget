@@ -39,13 +39,20 @@ function doctorOrcid(doc) {
   return normalizeOrcid(raw);
 }
 
-function doctorDisplayName(doc) {
-  if (!doc || typeof doc !== 'object') return '';
+function doctorNameParts(doc) {
+  if (!doc || typeof doc !== 'object') {
+    return { title: '', firstname: '', lastname: '', name: '' };
+  }
   const title = String(doc.title || doc.Title || '').trim();
-  const given = String(doc.firstname || doc.firstName || doc.FirstName || '').trim();
-  const family = String(doc.lastname || doc.lastName || doc.LastName || '').trim();
-  const person = [given, family].filter(Boolean).join(' ');
-  return [title, person].filter(Boolean).join(' ').trim();
+  const firstname = String(doc.firstname || doc.firstName || doc.FirstName || '').trim();
+  const lastname = String(doc.lastname || doc.lastName || doc.LastName || '').trim();
+  const person = [firstname, lastname].filter(Boolean).join(' ');
+  const name = [title, person].filter(Boolean).join(' ').trim();
+  return { title, firstname, lastname, name };
+}
+
+function doctorDisplayName(doc) {
+  return doctorNameParts(doc).name;
 }
 
 function doctorEvoid(doc) {
@@ -112,10 +119,14 @@ function collectPublicationItems(doctorsWithOrcid, relatedRows) {
   for (const doc of doctorsWithOrcid || []) {
     const evoid = doctorEvoid(doc);
     if (!evoid) continue;
+    const parts = doctorNameParts(doc);
     metaByEvoid.set(evoid, {
       evoid,
       orcid: doctorOrcid(doc),
-      name: doctorDisplayName(doc),
+      name: parts.name,
+      nameTitle: parts.title,
+      firstname: parts.firstname,
+      lastname: parts.lastname,
       city: String(doc.city || '').trim(),
     });
   }
@@ -152,6 +163,9 @@ function collectPublicationItems(doctorsWithOrcid, relatedRows) {
         evoid: meta.evoid,
         orcid: meta.orcid,
         name: meta.name,
+        nameTitle: meta.nameTitle,
+        firstname: meta.firstname,
+        lastname: meta.lastname,
         city: meta.city,
         authors: meta.name ? [meta.name] : [],
       });
