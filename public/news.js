@@ -3,6 +3,7 @@
 /**
  * News · Delta Trace — PubMed publications in the selected window from today.
  * Corpus: Fokus HCPs that already have an ORCID.
+ * Author name opens shared NeoTargetDoctorDetail pane.
  */
 (function () {
   const RANGES = {
@@ -17,6 +18,11 @@
   const PAGE_SIZE = 25;
   const PAGER_THRESHOLD = 100;
 
+  const Detail = window.NeoTargetDoctorDetail;
+  if (!Detail) {
+    throw new Error('NeoTargetDoctorDetail missing — load /doctor-detail.js before news.js');
+  }
+
   const state = {
     range: '1w',
     page: 1,
@@ -24,6 +30,9 @@
     pages: 1,
     loading: false,
     requestId: 0,
+    openEvoid: null,
+    doctorsByEvoid: new Map(),
+    doctorsPromise: null,
   };
 
   const el = {
@@ -36,6 +45,26 @@
     list: document.getElementById('news-pub-list'),
     pager: document.getElementById('news-pub-pager'),
     empty: document.getElementById('news-pub-empty'),
+    doctorDetail: document.getElementById('doctor-detail'),
+    doctorDetailTitle: document.getElementById('doctor-detail-title'),
+    doctorDetailSub: document.getElementById('doctor-detail-sub'),
+    doctorDetailSpecialties: document.getElementById('doctor-detail-specialties'),
+    doctorDetailPhotoWrap: document.getElementById('doctor-detail-photo-wrap'),
+    doctorDetailPhoto: document.getElementById('doctor-detail-photo'),
+    doctorDetailAge: document.getElementById('doctor-detail-age'),
+    doctorDetailFields: document.getElementById('doctor-detail-fields'),
+    doctorDetailClose: document.getElementById('doctor-detail-close'),
+    socialPreview: document.getElementById('social-preview'),
+    socialPreviewClose: document.getElementById('social-preview-close'),
+    socialPreviewIcon: document.getElementById('social-preview-icon'),
+    socialPreviewTitle: document.getElementById('social-preview-title'),
+    socialPreviewHost: document.getElementById('social-preview-host'),
+    socialPreviewUrl: document.getElementById('social-preview-url'),
+    socialPreviewOpen: document.getElementById('social-preview-open'),
+    socialPreviewCopy: document.getElementById('social-preview-copy'),
+    pubsPreview: document.getElementById('pubs-preview'),
+    pubsPreviewClose: document.getElementById('pubs-preview-close'),
+    pubsPreviewList: document.getElementById('pubs-preview-list'),
   };
 
   function escapeHtml(value) {
@@ -44,6 +73,15 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function text(value) {
+    if (value === null || value === undefined) return '';
+    return String(value);
+  }
+
+  function doctorKey(doc) {
+    return text(doc && doc.evoid).trim();
   }
 
   function formatDe(date) {
@@ -85,6 +123,96 @@
     if (meta.days) start.setDate(start.getDate() - meta.days);
     else if (meta.months) start.setMonth(start.getMonth() - meta.months);
     return { start, end, label: meta.label };
+  }
+
+  function findDoctorByEvoid(evoid) {
+    const key = text(evoid).trim();
+    if (!key) return null;
+    return state.doctorsByEvoid.get(key) || null;
+  }
+
+  function markOpenAuthor() {
+    if (!el.list) return;
+    const openKey = text(state.openEvoid);
+    el.list.querySelectorAll('[data-open-doctor]').forEach((btn) => {
+      btn.classList.toggle('is-open', Boolean(openKey) && btn.getAttribute('data-open-doctor') === openKey);
+    });
+  }
+
+  async function ensureDoctorsLoaded() {
+    if (state.doctorsByEvoid.size) return;
+    if (state.doctorsPromise) return state.doctorsPromise;
+    state.doctorsPromise = (async () => {
+      const res = await fetch('/api/doctors', {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (res.status === 401) {
+        window.location.href = '/login';
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok || !data || data.success === false) {
+        throw new Error((data && data.error) || 'Ärztedaten konnten nicht geladen werden.');
+      }
+      const map = new Map();
+      for (const doc of Array.isArray(data.doctors) ? data.doctors : []) {
+        const key = doctorKey(doc);
+        if (key) map.set(key, doc);
+      }
+      state.doctorsByEvoid = map;
+    })();
+    try {
+      await state.doctorsPromise;
+    } finally {
+      state.doctorsPromise = null;
+    }
+  }
+
+  async function openDoctorDetail(doc) {
+    await Detail.open(doc);
+  }
+
+  function initDoctorDetailModule() {
+    Detail.init({
+      elements: {
+        doctorDetail: el.doctorDetail,
+        doctorDetailTitle: el.doctorDetailTitle,
+        doctorDetailSub: el.doctorDetailSub,
+        doctorDetailSpecialties: el.doctorDetailSpecialties,
+        doctorDetailPhotoWrap: el.doctorDetailPhotoWrap,
+        doctorDetailPhoto: el.doctorDetailPhoto,
+        doctorDetailAge: el.doctorDetailAge,
+        doctorDetailFields: el.doctorDetailFields,
+        doctorDetailClose: el.doctorDetailClose,
+        socialPreview: el.socialPreview,
+        socialPreviewClose: el.socialPreviewClose,
+        socialPreviewIcon: el.socialPreviewIcon,
+        socialPreviewTitle: el.socialPreviewTitle,
+        socialPreviewHost: el.socialPreviewHost,
+        socialPreviewUrl: el.socialPreviewUrl,
+        socialPreviewOpen: el.socialPreviewOpen,
+        socialPreviewCopy: el.socialPreviewCopy,
+        pubsPreview: el.pubsPreview,
+        pubsPreviewClose: el.pubsPreviewClose,
+        pubsPreviewList: el.pubsPreviewList,
+      },
+      onOpenEvoidChange(evoid) {
+        state.openEvoid = evoid;
+        markOpenAuthor();
+      },
+      markOpenRow: markOpenAuthor,
+      findDoctor: findDoctorByEvoid,
+      mergeDoctorPatch(patch) {
+        if (!patch || !patch.evoid) return;
+        const key = text(patch.evoid).trim();
+        const doc = state.doctorsByEvoid.get(key);
+        if (!doc) return;
+        if (patch.brands) doc.brands = patch.brands;
+      },
+    });
+    Detail.bindChrome();
   }
 
   function syncTabUi(id) {
@@ -138,20 +266,21 @@
         const date = escapeHtml(formatPubDate(item.datePublished));
         const journal = escapeHtml(item.journal || '');
         const name = escapeHtml(item.name || '');
-        const orcid = escapeHtml(item.orcid || '');
-        const evoid = escapeHtml(item.evoid || '');
-        const metaParts = [date, journal, name].filter(Boolean);
+        const evoid = escapeHtml(text(item.evoid).trim());
+        const metaBits = [date, journal].filter(Boolean).join(' · ');
+        const nameHtml = name
+          ? evoid
+            ? `<button type="button" class="news-pub-author" data-open-doctor="${evoid}">${name}</button>`
+            : `<span class="news-pub-author-static">${name}</span>`
+          : '';
         return `<li class="news-pub-item">
           <a class="news-pub-title" href="${href}" target="_blank" rel="noopener noreferrer">${title}</a>
-          <p class="news-pub-meta-line">${metaParts.join(' · ')}</p>
-          <p class="news-pub-person">${
-            orcid
-              ? `<a href="https://orcid.org/${orcid}" target="_blank" rel="noopener noreferrer">ORCID ${orcid}</a>`
-              : ''
-          }${evoid ? `<span class="news-pub-evoid">EVO-ID ${evoid}</span>` : ''}</p>
+          <p class="news-pub-meta-line">${metaBits}</p>
+          ${nameHtml ? `<p class="news-pub-person">${nameHtml}</p>` : ''}
         </li>`;
       })
       .join('');
+    markOpenAuthor();
   }
 
   function renderPager() {
@@ -304,6 +433,33 @@
     });
   }
 
+  function bindAuthorClicks() {
+    if (!el.list) return;
+    el.list.addEventListener('click', async (event) => {
+      const btn = event.target && event.target.closest
+        ? event.target.closest('[data-open-doctor]')
+        : null;
+      if (!btn || !el.list.contains(btn)) return;
+      event.preventDefault();
+      const key = btn.getAttribute('data-open-doctor') || '';
+      try {
+        await ensureDoctorsLoaded();
+        const doc = findDoctorByEvoid(key);
+        if (!doc) {
+          setStatus('Personendaten für diese Autorin / diesen Autor nicht gefunden.', {
+            error: true,
+          });
+          return;
+        }
+        await openDoctorDetail(doc);
+      } catch (err) {
+        setStatus(err.message || 'Personendetails konnten nicht geöffnet werden.', {
+          error: true,
+        });
+      }
+    });
+  }
+
   function initialState() {
     let range = '1w';
     let page = 1;
@@ -330,8 +486,12 @@
     });
   }
 
+  initDoctorDetailModule();
   bindTabs();
   bindPager();
+  bindAuthorClicks();
+  // Warm doctor corpus in parallel so author clicks open quickly.
+  ensureDoctorsLoaded().catch(() => {});
   const init = initialState();
   state.page = init.page;
   setRange(init.range, { resetPage: false });
