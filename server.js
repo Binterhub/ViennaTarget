@@ -286,12 +286,17 @@ app.get('/login', (req, res) => {
   res.sendFile(path.join(publicDir, 'login.html'));
 });
 
-// Public legal notice (linked from login + app footer)
+// Public Impressum (linked from login)
+app.get(['/impressum', '/impressum.html'], (_req, res) => {
+  res.sendFile(path.join(publicDir, 'impressum.html'));
+});
+
+// Public legal notice (linked from app footer)
 app.get(['/datenquellen', '/datenquellen.html'], (_req, res) => {
   res.sendFile(path.join(publicDir, 'datenquellen.html'));
 });
 
-// Public privacy policy (linked from login + app footer)
+// Public privacy policy (linked from app footer)
 app.get(['/datenschutz', '/datenschutz.html'], (_req, res) => {
   res.sendFile(path.join(publicDir, 'datenschutz.html'));
 });
