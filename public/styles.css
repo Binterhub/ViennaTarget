@@ -17,6 +17,7 @@
   --shadow: 0 1px 2px rgba(21, 36, 40, 0.06);
   --font: "DM Sans", "Segoe UI", sans-serif;
   --display: "Fraunces", Georgia, serif;
+  --title: "Outfit", "Segoe UI", sans-serif;
   --detail-serif: "Source Serif 4", "Libre Baskerville", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --detail-width: 28rem;
   --social-preview-width: 18rem;
@@ -2699,35 +2700,35 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
 }
 
 .news-hero {
-  margin: 0;
-  padding: 0.35rem 0 0.15rem;
+  margin: 0 0 0.25rem;
+  padding: 0;
   border: 0;
   background: transparent;
 }
 
 .news-kicker {
   margin: 0 0 0.35rem;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--muted);
 }
 
 .news-title {
   margin: 0;
-  font-family: var(--display);
-  font-size: clamp(2.15rem, 4.2vw, 3.1rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
+  font-family: var(--title);
+  font-size: clamp(1.85rem, 3.4vw, 2.35rem);
+  font-weight: 300;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
   color: var(--accent-deep);
 }
 
 .news-lead {
   margin: 0.55rem 0 0;
-  max-width: 36rem;
-  font-size: 1.02rem;
+  max-width: 40rem;
+  font-size: 1rem;
   color: var(--muted);
   line-height: 1.45;
 }
