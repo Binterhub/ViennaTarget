@@ -2856,13 +2856,6 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
   object-position: left center;
 }
 
-.news-section-meta {
-  margin: 0;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
 .news-status {
   margin: 0 0 0.75rem;
   font-size: 0.9rem;

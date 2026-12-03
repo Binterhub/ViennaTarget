@@ -40,7 +40,6 @@
     panel: document.getElementById('news-panel'),
     window: document.getElementById('news-window'),
     logout: document.getElementById('btn-logout'),
-    meta: document.getElementById('news-pub-meta'),
     status: document.getElementById('news-pub-status'),
     list: document.getElementById('news-pub-list'),
     pager: document.getElementById('news-pub-pager'),
@@ -324,7 +323,6 @@
     }
     if (el.pager) el.pager.hidden = true;
     setStatus('PubMed-Einträge werden geladen…');
-    if (el.meta) el.meta.textContent = '';
 
     try {
       const qs = new URLSearchParams({
@@ -355,12 +353,6 @@
       const bounds = rangeBounds(state.range);
       if (el.window) {
         el.window.textContent = `Zeitfenster: ${formatDe(bounds.start)} – ${formatDe(bounds.end)} (${bounds.label})`;
-      }
-      if (el.meta) {
-        const corpus = Number(data.corpusSize) || 0;
-        el.meta.textContent = state.total
-          ? `${state.total.toLocaleString('de-AT')} PubMed-Treffer · ${corpus} ORCID-HCPs`
-          : `${corpus} ORCID-HCPs geprüft`;
       }
 
       const items = Array.isArray(data.items) ? data.items : [];
