@@ -60,6 +60,7 @@ const DETAIL_FIELD_DEFS = [
   { keys: ['country', 'Country'], label: 'Land', headerOnly: true },
   { keys: ['countrycode', 'countryCode', 'CountryCode'], label: 'Ländercode', headerOnly: true },
   { keys: ['gender', 'geschlecht', 'sex', 'Geschlecht'], label: 'Geschlecht' },
+  { keys: ['cv', 'CV', 'Cv', 'lebenslauf', 'Lebenslauf'], label: 'CV', kind: 'social', icon: 'cv' },
   { keys: ['orcid', 'ORCID', 'Orcid'], label: 'ORCID', kind: 'social', icon: 'orcid' },
   { keys: ['openalexid', 'openAlexId', 'OpenAlexId', 'openalex'], label: 'OpenAlex', kind: 'openalex', icon: 'openalex' },
   { keys: ['wikipedia', 'Wikipedia', 'wikipediaUrl', 'WikipediaUrl'], label: 'Wikipedia', kind: 'social', icon: 'wikipedia' },
@@ -140,7 +141,7 @@ function sourceTipAttrs(sourceLabel) {
 }
 
 const SOCIAL_EXTRA_KEY_RE =
-  /^(facebook|linkedin|instagram|twitter|x|xing|youtube|tiktok|homepage|website|orcid|openalex|researchgate|wikipedia)/i;
+  /^(facebook|linkedin|instagram|twitter|x|xing|youtube|tiktok|homepage|website|orcid|openalex|researchgate|wikipedia|cv|lebenslauf)/i;
 
 const SOCIAL_ICON_BY_KEY = {
   facebook: 'facebook',
@@ -158,6 +159,8 @@ const SOCIAL_ICON_BY_KEY = {
   openalexid: 'openalex',
   researchgate: 'researchgate',
   wikipedia: 'wikipedia',
+  cv: 'cv',
+  lebenslauf: 'cv',
 };
 
 /** Official-ish brand marks (Simple Icons paths); color via currentColor / CSS. */
@@ -182,6 +185,9 @@ function socialIconSvg(name) {
     case 'wikipedia':
       // Provided Wikipedia mark (uploaded asset).
       return `<img class="detail-social-img detail-social-img--wikipedia" src="/assets/wikipedia-icon.png" alt="" width="128" height="128" aria-hidden="true" />`;
+    case 'cv':
+      // Provided CV mark (uploaded asset).
+      return `<img class="detail-social-img detail-social-img--cv" src="/assets/cv-icon.png" alt="" width="128" height="128" aria-hidden="true" />`;
     case 'researchgate':
       // Official ResearchGate “RG” lettermark (Simple Icons path).
       return `<svg class="detail-social-svg detail-social-svg--researchgate" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.586 0c-.818 0-1.508.19-2.073.565-.563.377-.97.936-1.213 1.68a3.193 3.193 0 0 0-.112.437 8.365 8.365 0 0 0-.078.53 9 9 0 0 0-.05.727c-.01.282-.013.621-.013 1.016a31.121 31.123 0 0 0 .014 1.017 9 9 0 0 0 .05.727 7.946 7.946 0 0 0 .077.53h-.005a3.334 3.334 0 0 0 .113.438c.245.743.65 1.303 1.214 1.68.565.376 1.256.564 2.075.564.8 0 1.536-.213 2.105-.603.57-.39.94-.916 1.175-1.65.076-.235.135-.558.177-.93a10.9 10.9 0 0 0 .043-1.207v-.82c0-.095-.047-.142-.14-.142h-3.064c-.094 0-.14.047-.14.141v.956c0 .094.046.14.14.14h1.666c.056 0 .084.03.084.086 0 .36 0 .62-.036.865-.038.244-.1.447-.147.606-.108.385-.348.664-.638.876-.29.212-.738.35-1.227.35-.545 0-.901-.15-1.21-.353-.306-.203-.517-.454-.67-.915a3.136 3.136 0 0 1-.147-.762 17.366 17.367 0 0 1-.034-.656c-.01-.26-.014-.572-.014-.939a26.401 26.403 0 0 1 .014-.938 15.821 15.822 0 0 1 .035-.656 3.19 3.19 0 0 1 .148-.76 1.89 1.89 0 0 1 .742-1.01c.344-.244.593-.352 1.137-.352.508 0 .815.096 1.144.303.33.207.528.492.764.925.047.094.111.118.198.07l1.044-.43c.075-.048.09-.115.042-.199a3.549 3.549 0 0 0-.466-.742 3 3 0 0 0-.679-.607 3.313 3.313 0 0 0-.903-.41A4.068 4.068 0 0 0 19.586 0zM8.217 5.836c-1.69 0-3.036.086-4.297.086-1.146 0-2.291 0-3.007-.029v.831l1.088.2c.744.144 1.174.488 1.174 2.264v11.288c0 1.777-.43 2.12-1.174 2.263l-1.088.2v.832c.773-.029 2.12-.086 3.465-.086 1.29 0 2.951.057 3.667.086v-.831l-1.49-.2c-.773-.115-1.174-.487-1.174-2.264v-4.784c.688.057 1.29.057 2.206.057 1.748 3.123 3.41 5.472 4.355 6.56.86 1.032 2.177 1.691 3.839 1.691.487 0 1.003-.086 1.318-.23v-.744c-1.031 0-2.063-.716-2.808-1.518-1.26-1.376-2.95-3.582-4.355-6.074 2.32-.545 4.04-2.722 4.04-4.9 0-3.208-2.492-4.698-5.758-4.698zm-.515 1.29c2.406 0 3.839 1.26 3.839 3.552 0 2.263-1.547 3.782-4.097 3.782-.974 0-1.404-.03-2.063-.086v-7.19c.66-.059 1.547-.059 2.32-.059z"/></svg>`;
@@ -239,6 +245,8 @@ function socialLabelForIcon(icon) {
       return 'OpenAlex';
     case 'wikipedia':
       return 'Wikipedia';
+    case 'cv':
+      return 'CV';
     case 'youtube':
       return 'YouTube';
     case 'xing':
@@ -954,8 +962,9 @@ function renderFffBlock(projects) {
   return `<div class="detail-fff-block"><div class="detail-fff-list">${lines}</div>${moreHtml}</div>`;
 }
 
-/** Profile icon order: ORCID → OpenAlex (+ Awards) → Wikipedia → others. */
+/** Profile icon order: CV → ORCID → OpenAlex (+ Awards) → Wikipedia → others. */
 const PROFILE_ICON_ORDER = [
+  'cv',
   'orcid',
   'openalex',
   'wikipedia',
@@ -1176,6 +1185,10 @@ function doctorHasPresence(doc, kind) {
       if (v) return true;
       return doctorUrlMentions(doc, ['wikipedia.org']);
     }
+    case 'cv': {
+      const v = fieldNonEmpty(doc, ['cv', 'CV', 'Cv', 'lebenslauf', 'Lebenslauf']);
+      return Boolean(v);
+    }
     case 'sv': {
       // DataMatcher: expertwitness Yes/No — court-sworn expert witness (Sachverständiger).
       const raw = fieldNonEmpty(doc, ['expertwitness', 'expertWitness', 'ExpertWitness', 'sv', 'SV']);
@@ -1208,6 +1221,7 @@ function doctorUrlMentions(doc, needles) {
     doc.openalexid,
     doc.openalex,
     doc.wikipedia,
+    doc.cv,
     doc.externalphoto,
   ]
     .map((v) => text(v).toLocaleLowerCase('en-US'))
@@ -1358,6 +1372,8 @@ function openSocialPreview({ href, icon, label }) {
       el.socialPreviewIcon.innerHTML = `<img class="social-preview-openalex-img" src="/assets/openalex-logo.png" alt="OpenAlex" width="233" height="228" />`;
     } else if (kind === 'wikipedia') {
       el.socialPreviewIcon.innerHTML = `<img class="social-preview-wikipedia-img" src="/assets/wikipedia-icon.png" alt="Wikipedia" width="128" height="128" />`;
+    } else if (kind === 'cv') {
+      el.socialPreviewIcon.innerHTML = `<img class="social-preview-cv-img" src="/assets/cv-icon.png" alt="CV" width="128" height="128" />`;
     } else {
       el.socialPreviewIcon.innerHTML = socialIconSvg(kind);
     }

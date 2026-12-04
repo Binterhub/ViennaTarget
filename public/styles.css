@@ -1225,6 +1225,13 @@ td.empty {
   object-fit: contain;
 }
 
+.social-preview-cv-img {
+  display: block;
+  width: 2.4rem;
+  height: 2.4rem;
+  object-fit: contain;
+}
+
 .social-preview-openalex-img {
   display: block;
   width: 1.7rem;
@@ -2433,6 +2440,26 @@ td.empty {
 }
 
 .detail-social-link .detail-social-img--wikipedia {
+  display: block;
+  width: 1.35rem;
+  height: 1.35rem;
+  object-fit: contain;
+}
+
+.detail-social-link[data-social-icon='cv'] {
+  color: #111;
+  background: #fff;
+  border-color: #d0d4d8;
+  padding: 0.28rem;
+}
+.detail-social-link[data-social-icon='cv']:hover,
+.detail-social-link[data-social-icon='cv']:focus-visible {
+  background: #f3f4f5;
+  border-color: #111;
+  color: #000;
+}
+
+.detail-social-link .detail-social-img--cv {
   display: block;
   width: 1.35rem;
   height: 1.35rem;
