@@ -2320,148 +2320,103 @@ td.empty {
   color: var(--accent-deep);
 }
 
+/* Profile icons: bare links only — no tile/chip chrome */
 .detail-social-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.55rem;
-  height: 2.55rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: #f7faf9;
-  color: var(--accent-deep);
-  text-decoration: none;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
-}
-
-.detail-social-link .detail-social-svg {
-  display: block;
-  width: 1.35rem;
-  height: 1.35rem;
-}
-
-/* LinkedIn “in” glyph needs slightly more optical room than boxed logos */
-.detail-social-link .detail-social-svg--linkedin {
-  width: 1.2rem;
-  height: 1.2rem;
-}
-
-/* ResearchGate “RG” wordmark is denser — keep readable padding inside the tile */
-.detail-social-link .detail-social-svg--researchgate {
-  width: 1.28rem;
-  height: 1.28rem;
-}
-
-.detail-social-link:hover,
-.detail-social-link:focus-visible {
-  transform: translateY(-1px);
-  outline: none;
-}
-
-/* LinkedIn: solid brand tile + white “in” (official app-icon look) */
-.detail-social-link[data-social-icon='linkedin'] {
-  color: #fff;
-  background: #0a66c2;
-  border-color: #0a66c2;
-  padding: 0;
-}
-.detail-social-link[data-social-icon='linkedin']:hover,
-.detail-social-link[data-social-icon='linkedin']:focus-visible {
-  background: #004182;
-  border-color: #004182;
-  color: #fff;
-}
-
-.detail-social-link[data-social-icon='facebook'] {
-  color: #1877f2;
-  background: #eef4ff;
-  border-color: #c5d9fb;
-}
-.detail-social-link[data-social-icon='facebook']:hover,
-.detail-social-link[data-social-icon='facebook']:focus-visible {
-  background: #dceaff;
-  border-color: #1877f2;
-  color: #0d65d9;
-}
-
-.detail-social-link[data-social-icon='x'] {
-  color: #0f1419;
-  background: #f2f3f4;
-  border-color: #d0d4d8;
-}
-.detail-social-link[data-social-icon='x']:hover,
-.detail-social-link[data-social-icon='x']:focus-visible {
-  background: #e6e8ea;
-  border-color: #0f1419;
-  color: #000;
-}
-
-/* ResearchGate: solid brand tile + white “RG” (official favicon style) */
-.detail-social-link[data-social-icon='researchgate'] {
-  color: #fff;
-  background: #00ccbb;
-  border-color: #00ccbb;
-  padding: 0;
-}
-.detail-social-link[data-social-icon='researchgate']:hover,
-.detail-social-link[data-social-icon='researchgate']:focus-visible {
-  background: #00a99c;
-  border-color: #00a99c;
-  color: #fff;
-}
-
-.detail-social-link[data-social-icon='orcid'] {
-  color: #a6ce39;
-  background: #f5fae8;
-  border-color: #d7e9a3;
-}
-.detail-social-link[data-social-icon='orcid']:hover,
-.detail-social-link[data-social-icon='orcid']:focus-visible {
-  background: #eaf5d0;
-  border-color: #8fb82a;
-  color: #6f9620;
-}
-
-.detail-social-link[data-social-icon='openalex'] {
-  color: #111;
-  background: #fff;
-  border-color: #d0d4d8;
-  padding: 0.28rem;
-}
-.detail-social-link[data-social-icon='openalex']:hover,
-.detail-social-link[data-social-icon='openalex']:focus-visible {
-  background: #f3f4f5;
-  border-color: #111;
-  color: #000;
-}
-
-.detail-social-link .detail-social-img--openalex {
-  display: block;
-  width: 1.35rem;
-  height: 1.35rem;
-  object-fit: contain;
-}
-
-/* Wikipedia: bare icon link (no tile/chip) — same weight as CV */
-.detail-social-link[data-social-icon='wikipedia'] {
   width: auto;
   height: auto;
   min-width: 2.05rem;
   min-height: 2.05rem;
   padding: 0.12rem;
-  color: #111;
-  background: transparent;
   border: 0;
   border-radius: 0;
+  background: transparent;
   box-shadow: none;
+  color: var(--accent-deep);
+  text-decoration: none;
+  transition: color 0.15s ease, opacity 0.12s ease, transform 0.12s ease;
 }
-.detail-social-link[data-social-icon='wikipedia']:hover,
-.detail-social-link[data-social-icon='wikipedia']:focus-visible {
+
+.detail-social-link .detail-social-svg {
+  display: block;
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.detail-social-link .detail-social-svg--linkedin {
+  width: 1.7rem;
+  height: 1.7rem;
+}
+
+.detail-social-link .detail-social-svg--researchgate {
+  width: 1.65rem;
+  height: 1.65rem;
+}
+
+.detail-social-link:hover,
+.detail-social-link:focus-visible {
   background: transparent;
   border: 0;
-  color: #000;
   transform: translateY(-1px);
+  outline: none;
   opacity: 0.88;
+}
+
+.detail-social-link[data-social-icon='linkedin'] {
+  color: #0a66c2;
+}
+.detail-social-link[data-social-icon='linkedin']:hover,
+.detail-social-link[data-social-icon='linkedin']:focus-visible {
+  color: #004182;
+}
+
+.detail-social-link[data-social-icon='facebook'] {
+  color: #1877f2;
+}
+.detail-social-link[data-social-icon='facebook']:hover,
+.detail-social-link[data-social-icon='facebook']:focus-visible {
+  color: #0d65d9;
+}
+
+.detail-social-link[data-social-icon='x'] {
+  color: #0f1419;
+}
+.detail-social-link[data-social-icon='x']:hover,
+.detail-social-link[data-social-icon='x']:focus-visible {
+  color: #000;
+}
+
+.detail-social-link[data-social-icon='researchgate'] {
+  color: #00ccbb;
+}
+.detail-social-link[data-social-icon='researchgate']:hover,
+.detail-social-link[data-social-icon='researchgate']:focus-visible {
+  color: #00a99c;
+}
+
+.detail-social-link[data-social-icon='orcid'] {
+  color: #a6ce39;
+}
+.detail-social-link[data-social-icon='orcid']:hover,
+.detail-social-link[data-social-icon='orcid']:focus-visible {
+  color: #6f9620;
+}
+
+.detail-social-link[data-social-icon='openalex'] {
+  color: #111;
+}
+
+.detail-social-link .detail-social-img--openalex {
+  display: block;
+  width: 1.85rem;
+  height: 1.85rem;
+  object-fit: contain;
+}
+
+.detail-social-link[data-social-icon='wikipedia'] {
+  color: #111;
 }
 
 .detail-social-link .detail-social-img--wikipedia {
@@ -2471,26 +2426,8 @@ td.empty {
   object-fit: contain;
 }
 
-/* CV: bare icon link (no tile/chip) so the mark reads larger/cleaner */
 .detail-social-link[data-social-icon='cv'] {
-  width: auto;
-  height: auto;
-  min-width: 2.05rem;
-  min-height: 2.05rem;
-  padding: 0.12rem;
   color: #111;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-.detail-social-link[data-social-icon='cv']:hover,
-.detail-social-link[data-social-icon='cv']:focus-visible {
-  background: transparent;
-  border: 0;
-  color: #000;
-  transform: translateY(-1px);
-  opacity: 0.88;
 }
 
 .detail-social-link .detail-social-img--cv {
@@ -2502,56 +2439,41 @@ td.empty {
 
 .detail-social-link[data-social-icon='instagram'] {
   color: #e4405f;
-  background: #fff0f3;
-  border-color: #f5c2cd;
 }
 .detail-social-link[data-social-icon='instagram']:hover,
 .detail-social-link[data-social-icon='instagram']:focus-visible {
-  background: #ffe2e9;
-  border-color: #e4405f;
   color: #c13584;
 }
 
 .detail-social-link[data-social-icon='youtube'] {
   color: #ff0000;
-  background: #fff0f0;
-  border-color: #f5bcbc;
 }
 .detail-social-link[data-social-icon='youtube']:hover,
 .detail-social-link[data-social-icon='youtube']:focus-visible {
-  background: #ffe0e0;
-  border-color: #ff0000;
   color: #cc0000;
 }
 
 .detail-social-link[data-social-icon='xing'] {
   color: #006567;
-  background: #e8f4f4;
-  border-color: #a8d4d5;
 }
 .detail-social-link[data-social-icon='xing']:hover,
 .detail-social-link[data-social-icon='xing']:focus-visible {
-  background: #d5ecec;
-  border-color: #006567;
   color: #004c4e;
 }
 
 .detail-social-link[data-social-icon='tiktok'] {
   color: #111111;
-  background: #f3f3f3;
-  border-color: #d2d2d2;
 }
 .detail-social-link[data-social-icon='tiktok']:hover,
 .detail-social-link[data-social-icon='tiktok']:focus-visible {
-  background: #e8e8e8;
-  border-color: #111;
   color: #000;
 }
 
+.detail-social-link[data-social-icon='homepage'] {
+  color: var(--accent-deep);
+}
 .detail-social-link[data-social-icon='homepage']:hover,
 .detail-social-link[data-social-icon='homepage']:focus-visible {
-  background: var(--accent-soft);
-  border-color: #9fc4c1;
   color: var(--accent);
 }
 
