@@ -307,7 +307,7 @@
     }, WAIT_SPINNER_MS);
   }
 
-  function renderFeedItems(listEl, items, { secondaryKey = 'journal' } = {}) {
+  function renderFeedItems(listEl, items, { secondaryKey = 'journal', showDescription = false } = {}) {
     if (!listEl) return;
     if (!items.length) {
       listEl.hidden = true;
@@ -319,11 +319,21 @@
       .map((item) => {
         const title = escapeHtml(item.title || 'Ohne Titel');
         const href = escapeHtml(item.url || '#');
-        const date = escapeHtml(formatPubDate(item.datePublished));
+        const rawDate = text(item && item.datePublished).trim();
+        const dateLabel = formatPubDate(rawDate);
+        const dateHtml = dateLabel
+          ? rawDate
+            ? `<time class="news-pub-date" datetime="${escapeHtml(rawDate)}">${escapeHtml(dateLabel)}</time>`
+            : `<span class="news-pub-date">${escapeHtml(dateLabel)}</span>`
+          : '';
         const secondary = escapeHtml(item[secondaryKey] || '');
         const nameInner = formatAuthorNameHtml(item);
         const evoid = escapeHtml(text(item.evoid).trim());
-        const metaBits = [date, secondary].filter(Boolean).join(' · ');
+        const metaBits = [dateHtml, secondary].filter(Boolean).join(' · ');
+        const descRaw = showDescription ? text(item && item.description).trim() : '';
+        const descHtml = descRaw
+          ? `<p class="news-pub-desc">${escapeHtml(descRaw.length > 160 ? `${descRaw.slice(0, 157)}…` : descRaw)}</p>`
+          : '';
         const nameHtml = nameInner
           ? evoid
             ? `<button type="button" class="news-pub-author" data-open-doctor="${evoid}">${nameInner}</button>`
@@ -332,6 +342,7 @@
         return `<li class="news-pub-item">
           <a class="news-pub-title" href="${href}" target="_blank" rel="noopener noreferrer">${title}</a>
           <p class="news-pub-meta-line">${metaBits}</p>
+          ${descHtml}
           ${nameHtml ? `<p class="news-pub-person">${nameHtml}</p>` : ''}
         </li>`;
       })
@@ -474,7 +485,10 @@
         renderFeedItems(el.mediaList, []);
       } else {
         if (el.mediaEmpty) el.mediaEmpty.hidden = true;
-        renderFeedItems(el.mediaList, items, { secondaryKey: 'outlet' });
+        renderFeedItems(el.mediaList, items, {
+          secondaryKey: 'outlet',
+          showDescription: true,
+        });
       }
       renderPager(el.mediaPager, {
         total: state.mediaTotal,

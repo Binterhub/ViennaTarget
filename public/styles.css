@@ -2921,6 +2921,18 @@ body.favoriten-loading .loading-panel.loading-panel--inline .loading-card {
   line-height: 1.35;
 }
 
+.news-pub-date {
+  font-variant-numeric: tabular-nums;
+}
+
+.news-pub-desc {
+  margin: 0.28rem 0 0;
+  max-width: 42rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
 .news-pub-title:hover,
 .news-pub-title:focus-visible {
   text-decoration: underline;
