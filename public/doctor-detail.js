@@ -54,6 +54,14 @@ const DETAIL_FIELD_DEFS = [
   { keys: ['additionalspecialization', 'additionalSpecialization', 'AdditionalSpecialization'], label: 'Zusatzfach', headerOnly: true, sourceTip: 'ÖÄK' },
   // Ort is shown in the detail header subtitle — omit duplicate body row.
   { keys: ['city', 'City'], label: 'Ort', headerOnly: true, sourceTip: 'ÖÄK' },
+  // ÖÄK number sits quietly in the detail header subtitle (not a loud body row).
+  {
+    keys: ['oaknumber', 'oakNumber', 'OakNumber', 'Oaknumber'],
+    label: 'ÖÄK-Nr.',
+    headerOnly: true,
+    compact: true,
+    sourceTip: 'ÖÄK',
+  },
   { keys: ['workstation', 'Workstation', 'workStation', 'dienstort', 'Dienstort'], label: 'DIENSTORT' },
   { keys: ['postalcode', 'postalCode', 'plz', 'zip', 'zipcode', 'zipCode'], label: 'Postleitzahl' },
   // Land / Ländercode omitted from detail panel (Austria-wide context).
@@ -1131,6 +1139,7 @@ function text(value) {
 function labelForExtraField(key) {
   const k = text(key).toLocaleLowerCase('en-US');
   if (k === 'workstation' || k === 'dienstort') return 'DIENSTORT';
+  if (k === 'oaknumber') return 'ÖÄK-Nr.';
   return text(key);
 }
 
@@ -1467,9 +1476,22 @@ async function openDoctorDetail(doc) {
   }
   // Ort + Hauptfach/Zusatzfach sit beside the photo; body rows are omitted (headerOnly).
   const city = text(doc.city).trim();
+  const oakNumber = text(
+    pickDoctorField(doc, ['oaknumber', 'oakNumber', 'OakNumber', 'Oaknumber']).value
+  ).trim();
   if (el.doctorDetailSub) {
-    el.doctorDetailSub.textContent = city;
-    el.doctorDetailSub.hidden = !city;
+    // City + quiet ÖÄK-Nr. as secondary header meta (muted, smaller than name/title).
+    const parts = [];
+    if (city) parts.push(`<span class="doctor-detail-city">${escapeHtml(city)}</span>`);
+    if (oakNumber) {
+      parts.push(
+        `<span class="doctor-detail-oak has-source-tip" title="Quelle: ÖÄK" data-tip="Quelle: ÖÄK">ÖÄK-Nr. ${escapeHtml(oakNumber)}</span>`
+      );
+    }
+    el.doctorDetailSub.innerHTML = parts.length
+      ? parts.join('<span class="doctor-detail-sub-sep" aria-hidden="true"> · </span>')
+      : '';
+    el.doctorDetailSub.hidden = parts.length === 0;
   }
   if (el.doctorDetailSpecialties) {
     const haupt = text(
