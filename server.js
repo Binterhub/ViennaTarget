@@ -32,7 +32,17 @@ const app = express();
 const client = new DataMatcherClient();
 const cache = new MemoryCache(config.cacheTtlMs);
 
+/** Keep in sync with public/* HTML ?v= cache-bust tokens. */
+const ASSET_VERSION = 'oak-6';
+const NEWS_ASSET_VERSION = 'news-23';
+
 let refreshPromise = null;
+
+function setNoStore(res) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+}
 
 app.disable('x-powered-by');
 // Required behind cloudflared/ngrok so express-rate-limit accepts X-Forwarded-For
@@ -592,102 +602,142 @@ app.post('/api/doctors/related', apiLimiter, requireAuth, async (req, res) => {
 
 const publicDir = path.join(__dirname, 'public');
 
+/**
+ * Public build fingerprint (no auth) — confirms which asset stamp / git SHA Railway serves.
+ * Also reports whether FWF Open API token is configured (boolean only).
+ */
+app.get(['/version', '/api/version'], (_req, res) => {
+  setNoStore(res);
+  res.json({
+    service: 'neotarget',
+    assetVersion: ASSET_VERSION,
+    newsAssetVersion: NEWS_ASSET_VERSION,
+    fwfConfigured: Boolean(config.fwfOpenApiToken),
+    gitSha:
+      process.env.RAILWAY_GIT_COMMIT_SHA ||
+      process.env.RAILWAY_GIT_COMMIT ||
+      process.env.GITHUB_SHA ||
+      null,
+  });
+});
+
 // Public assets for login + shared static files
-app.use('/assets', express.static(path.join(publicDir, 'assets')));
-app.get('/login.css', (_req, res) => res.sendFile(path.join(publicDir, 'login.css')));
-app.get('/login.js', (_req, res) => res.sendFile(path.join(publicDir, 'login.js')));
+app.use(
+  '/assets',
+  express.static(path.join(publicDir, 'assets'), {
+    setHeaders(res) {
+      setNoStore(res);
+    },
+  })
+);
+app.get('/login.css', (_req, res) => {
+  setNoStore(res);
+  res.sendFile(path.join(publicDir, 'login.css'));
+});
+app.get('/login.js', (_req, res) => {
+  setNoStore(res);
+  res.sendFile(path.join(publicDir, 'login.js'));
+});
 
 app.get('/login', (req, res) => {
   if (isAuthenticated(req)) return res.redirect('/');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'login.html'));
 });
 
 // Public Impressum (linked from login)
 app.get(['/impressum', '/impressum.html'], (_req, res) => {
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'impressum.html'));
 });
 
 // Public legal notice (linked from app footer)
 app.get(['/datenquellen', '/datenquellen.html'], (_req, res) => {
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'datenquellen.html'));
 });
 
 // Short login-related privacy notice (public; linked from /login only)
 app.get(['/datenschutz-login', '/datenschutz-login.html'], (_req, res) => {
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'datenschutz-login.html'));
 });
 
 // Full Datenschutzerklärung (authenticated / post-login footers)
 app.get(['/datenschutz', '/datenschutz.html'], requireAuth, (_req, res) => {
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'datenschutz.html'));
 });
 
 // Public Use Cases page (linked from app header)
 app.get(['/usecases', '/usecases.html'], (_req, res) => {
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'usecases.html'));
 });
 
 // Glossar (after login) — Pharma-Produktmanagement terms used in the app
 app.get(['/glossar', '/glossar.html'], requireAuth, (_req, res) => {
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'glossar.html'));
 });
 
 // News · Delta Trace (after login)
 app.get(['/news', '/news.html'], requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'news.html'));
 });
 
 app.get('/news.js', requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'news.js'));
 });
 
 // Brand × doctor ranking table (after login)
 app.get(['/marken', '/marken.html'], requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'marken.html'));
 });
 
 // Favoriten placeholder (after login)
 app.get(['/favoriten', '/favoriten.html'], requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'favoriten.html'));
 });
 
 // Protect app shell + authenticated static assets
 app.get('/', requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
 app.get('/styles.css', requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'styles.css'));
 });
 
 app.get('/app.js', requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'app.js'));
 });
 
 app.get('/marken.js', requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'marken.js'));
 });
 
 app.get('/favoriten.js', requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'favoriten.js'));
 });
 
 app.get('/doctor-detail.js', requireAuth, (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'doctor-detail.js'));
 });
 
 app.get('*', (req, res) => {
   if (!isAuthenticated(req)) return res.redirect('/login');
+  setNoStore(res);
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 

@@ -10,7 +10,7 @@
 
   // Bump with asset ?v= so a hard reload never reuses a poisoned in-memory map
   // from an older doctor-detail.js that cached 429/empty as "no FWF".
-  const FFF_CACHE_GEN = 'fwf-mehr-3';
+  const FFF_CACHE_GEN = 'fwf-mehr-4';
 
   const moduleState = {
     openEvoid: null,

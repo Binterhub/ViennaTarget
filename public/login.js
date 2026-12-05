@@ -1,5 +1,7 @@
 'use strict';
 
+/* neotarget-build: oak-6 */
+
 const form = document.getElementById('login-form');
 const password = document.getElementById('password');
 const togglePassword = document.getElementById('toggle-password');
