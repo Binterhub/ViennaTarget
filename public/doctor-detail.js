@@ -10,7 +10,7 @@
 
   // Bump with asset ?v= so a hard reload never reuses a poisoned in-memory map
   // from an older doctor-detail.js that cached 429/empty as "no FWF".
-  const FFF_CACHE_GEN = 'fwf-mehr-2';
+  const FFF_CACHE_GEN = 'fwf-mehr-3';
 
   const moduleState = {
     openEvoid: null,
@@ -386,7 +386,10 @@ async function fetchFffProjects(orcid, opts = {}) {
     return moduleState.fffByOrcid.get(key) || [];
   }
   try {
-    const res = await fetch(`/api/fff?orcid=${encodeURIComponent(orcid)}`, {
+    const qs = new URLSearchParams({ orcid });
+    // Detail open passes force so server skips/clears a poisoned empty cache entry.
+    if (force) qs.set('force', '1');
+    const res = await fetch(`/api/fff?${qs.toString()}`, {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       cache: 'no-store',

@@ -65,6 +65,8 @@ const fffLimiter = rateLimit({
 /** ORCID → FWF projects (short TTL) so filter sweeps do not re-hit Open API. */
 const fffCache = new Map();
 const FFF_CACHE_TTL_MS = 30 * 60 * 1000;
+/** Empty hits can be transient upstream noise — do not lock them in for the full TTL. */
+const FFF_EMPTY_CACHE_TTL_MS = 45 * 1000;
 
 function getCachedFff(orcid) {
   const entry = fffCache.get(orcid);
@@ -77,7 +79,9 @@ function getCachedFff(orcid) {
 }
 
 function setCachedFff(orcid, value) {
-  fffCache.set(orcid, { value, expiresAt: Date.now() + FFF_CACHE_TTL_MS });
+  const empty = !(value && Array.isArray(value.projects) && value.projects.length);
+  const ttl = empty ? FFF_EMPTY_CACHE_TTL_MS : FFF_CACHE_TTL_MS;
+  fffCache.set(orcid, { value, expiresAt: Date.now() + ttl });
 }
 
 const loginLimiter = rateLimit({
@@ -203,7 +207,13 @@ app.get('/api/fff', fffLimiter, requireAuth, async (req, res) => {
       error: 'ORCID fehlt oder ist ungültig.',
     });
   }
-  const cached = getCachedFff(orcid);
+  // Person detail opens with force=1 so a poisoned empty filter-sweep entry cannot hide grants.
+  const forceRaw = String((req.query && (req.query.force || req.query.refresh)) || '')
+    .trim()
+    .toLowerCase();
+  const force = forceRaw === '1' || forceRaw === 'true';
+  if (force) fffCache.delete(orcid);
+  const cached = force ? null : getCachedFff(orcid);
   if (cached) {
     return res.json({
       success: true,
