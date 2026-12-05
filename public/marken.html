@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EvoEdge – Marken</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
+      rel="stylesheet"
+    />
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta name="neotarget-build" content="oak-6" />
+    <link rel="stylesheet" href="/styles.css?v=oak-6" />
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+    <script src="/doctor-detail.js?v=oak-6" defer></script>
+    <script src="/marken.js?v=oak-6" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-top">
+          <div class="brand">
+            <a href="/" class="brand-home" aria-label="Zur Startseite">
+              <img class="brand-logo" src="/assets/evoedge-logo.jpg" alt="EvoEdge" width="1024" height="341" />
+            </a>
+          </div>
+          <div class="header-actions">
+            <a href="/marken.html" class="header-link is-current" aria-current="page">Marken</a>
+            <a
+              id="nav-favoriten"
+              href="/favoriten.html"
+              class="header-link"
+              title="Favoriten"
+            >★ Favoriten</a>
+            <a
+              href="/marken.html?brand=Envarsus"
+              class="btn btn-envarsus"
+              id="btn-envarsus-marken"
+              title="Marken-Ranking: Envarsus nach Score"
+            >Envarsus</a>
+            <a
+              href="/marken.html?brand=Curosurf"
+              class="btn btn-curosurf"
+              id="btn-curosurf-marken"
+              title="Marken-Ranking: Curosurf nach Score"
+            >Curosurf</a>
+            <a href="/news.html" class="header-link">News</a>
+            <a href="/glossar.html" class="header-link">Glossar</a>
+            <a href="/usecases.html" class="header-link">Use Cases</a>
+            <button type="button" id="btn-logout" class="btn btn-ghost btn-logout" aria-label="Logout">Logout</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="banner" class="banner" hidden></div>
+      <div id="loading-panel" class="loading-panel" hidden>
+        <div class="loading-card" role="status" aria-live="polite">
+          <div class="loading-spinner" aria-hidden="true"></div>
+          <p class="loading-title" id="loading-title">Marken-Scores werden geladen…</p>
+          <p class="loading-copy">
+            Brand-Scores kommen aus DataMatcher <code>includeRelatedData</code> und werden
+            für den Fokus-Corpus nachgeladen.
+          </p>
+          <p class="loading-elapsed" id="loading-elapsed">Fortschritt: –</p>
+        </div>
+      </div>
+
+      <section class="results" aria-label="Marken-Ranking">
+        <header class="marken-intro">
+          <h2 class="marken-intro-title">Indikationsbezogene HCP-Potenzialanalyse</h2>
+          <p class="marken-intro-lead">
+            Quantifizierung des strategischen Potenzials eines Arztes anhand seiner Affinität zur
+            jeweiligen Indikation, seiner verfügbaren Ressourcen und seiner beruflichen Vernetzung.
+          </p>
+          <p class="marken-intro-formula" role="note">
+            <span class="marken-intro-formula-label">Potenzial</span>
+            <span class="marken-intro-formula-eq" aria-hidden="true">=</span>
+            <span>Indikationsaffinität</span>
+            <span class="marken-intro-formula-op" aria-hidden="true">×</span>
+            <span>Ressourcen</span>
+            <span class="marken-intro-formula-op" aria-hidden="true">×</span>
+            <span>Netzwerk</span>
+          </p>
+        </header>
+        <div class="marken-toolbar">
+          <label class="field">
+            <span>Marke</span>
+            <select id="brand-filter" name="brand">
+              <option value="">Alle Marken</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            id="btn-envarsus-filter"
+            class="btn btn-envarsus"
+            title="Nur Envarsus · höchster Score zuerst"
+            hidden
+          >
+            Envarsus
+          </button>
+          <button
+            type="button"
+            id="btn-curosurf-filter"
+            class="btn btn-curosurf"
+            title="Nur Curosurf · höchster Score zuerst"
+            hidden
+          >
+            Curosurf
+          </button>
+          <p id="results-summary" class="marken-summary">Keine Daten geladen.</p>
+          <p class="score-legend" aria-label="Score-Legende">
+            <span class="score-legend-item"
+              ><span class="score-signal score-signal--high" aria-hidden="true"></span> hoch ≥1000</span
+            >
+            <span class="score-legend-item"
+              ><span class="score-signal score-signal--medium" aria-hidden="true"></span> mittel 100–999</span
+            >
+            <span class="score-legend-item"
+              ><span class="score-signal score-signal--low" aria-hidden="true"></span> niedrig &lt;100</span
+            >
+            <span class="score-legend-note">höher = mehr Potenzial</span>
+          </p>
+          <div class="results-toolbar-actions marken-export-actions">
+            <button type="button" id="btn-export-xlsx" class="btn btn-export" title="Aktuelle Trefferliste als XLSX exportieren" disabled>
+              <span class="export-icons" aria-hidden="true">
+                <svg class="icon-xlsx" viewBox="0 0 24 24" width="18" height="18" focusable="false">
+                  <rect x="3" y="2" width="18" height="20" rx="2" fill="#1d6f42"></rect>
+                  <path d="M7 7h10M7 11h10M7 15h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"></path>
+                  <text x="12" y="20" text-anchor="middle" fill="#fff" font-size="5.5" font-family="Arial,sans-serif" font-weight="700">XLS</text>
+                </svg>
+                <svg class="icon-export" viewBox="0 0 24 24" width="18" height="18" focusable="false">
+                  <path d="M12 3v10" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                  <path d="M8 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                </svg>
+              </span>
+              <span>Export XLSX</span>
+            </button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table id="marken-table" class="marken-table">
+            <thead>
+              <tr>
+                <th data-sort="title">Titel</th>
+                <th data-sort="firstname">Vorname</th>
+                <th data-sort="lastname">Nachname</th>
+                <th data-sort="specialization">Hauptfach</th>
+                <th data-sort="additionalspecialization">Zusatzfach</th>
+                <th data-sort="city">Ort</th>
+                <th data-sort="score" title="Höherer Score = mehr Potenzial">Score</th>
+              </tr>
+            </thead>
+            <tbody id="marken-body">
+              <tr>
+                <td colspan="7" class="empty">Daten werden geladen…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <div id="doctor-detail" class="doctor-detail" hidden>
+      <div class="doctor-detail-shell">
+        <aside
+          class="doctor-detail-panel"
+          role="complementary"
+          aria-labelledby="doctor-detail-title"
+        >
+          <div class="doctor-detail-actions">
+            <button type="button" id="doctor-detail-close" class="btn btn-secondary doctor-detail-close" aria-label="Details schließen">
+              Schließen
+            </button>
+          </div>
+          <header class="doctor-detail-header">
+            <div id="doctor-detail-photo-wrap" class="doctor-detail-photo-wrap" hidden>
+              <a id="doctor-detail-photo" class="doctor-detail-photo" hidden target="_blank" rel="noopener noreferrer"></a>
+            </div>
+            <div
+              class="doctor-detail-heading has-source-tip"
+              id="doctor-detail-heading"
+              title="Quelle: ÖÄK"
+              data-tip="Quelle: ÖÄK"
+            >
+              <h2 id="doctor-detail-title">–</h2>
+              <p id="doctor-detail-sub" class="doctor-detail-sub"></p>
+              <div id="doctor-detail-specialties" class="doctor-detail-specialties" hidden></div>
+            </div>
+            <span id="doctor-detail-age" class="doctor-detail-age" hidden></span>
+          </header>
+          <dl id="doctor-detail-fields" class="doctor-detail-fields"></dl>
+        </aside>
+      </div>
+    </div>
+
+    <!-- PubMed publications: right-side pane (mutually exclusive with social preview). -->
+    <div id="pubs-preview" class="pubs-preview" hidden>
+      <div class="pubs-preview-toolbar">
+        <button type="button" id="pubs-preview-close" class="btn btn-secondary" aria-label="Publikationen schließen">
+          Schließen
+        </button>
+      </div>
+      <aside
+        class="pubs-preview-panel"
+        role="complementary"
+        aria-label="PubMed Publikationen"
+      >
+        <img
+          class="pubs-preview-logo"
+          src="/assets/pubmed-logo.png"
+          alt="PubMed"
+          width="720"
+          height="258"
+          decoding="async"
+        />
+        <ol id="pubs-preview-list" class="pubs-preview-list"></ol>
+      </aside>
+    </div>
+
+    <!-- Link/profile preview: rightmost, to the right of Detail. -->
+    <div id="social-preview" class="social-preview" hidden>
+      <div class="social-preview-toolbar">
+        <button type="button" id="social-preview-close" class="btn btn-secondary" aria-label="Preview schließen">
+          Schließen
+        </button>
+      </div>
+      <aside
+        class="social-preview-panel"
+        role="complementary"
+        aria-labelledby="social-preview-title"
+      >
+        <div id="social-preview-icon" class="social-preview-icon" aria-hidden="true"></div>
+        <p class="social-preview-kicker">Preview</p>
+        <h2 id="social-preview-title" class="social-preview-title">–</h2>
+        <p id="social-preview-host" class="social-preview-host"></p>
+        <p id="social-preview-url" class="social-preview-url"></p>
+        <div class="social-preview-actions">
+          <a
+            id="social-preview-open"
+            class="btn btn-primary social-preview-open"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            In neuem Tab öffnen
+          </a>
+          <button type="button" id="social-preview-copy" class="btn btn-secondary">
+            Link kopieren
+          </button>
+        </div>
+        <p class="social-preview-note">
+          Externe Profile werden nicht eingebettet.
+        </p>
+      </aside>
+    </div>
+
+    <footer class="site-footer">
+      <p>EvoEdge · © Evolantis IT-Solutions GmbH | Healthcare &amp; Pharma Intelligence</p>
+      <p class="footer-legal">
+        <a href="/datenquellen.html">Datenquellen und rechtliche Hinweise</a><span class="footer-legal-sep">·</span><a href="/datenschutz.html">Datenschutzerklärung</a>
+      </p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EvoEdge – News · Delta Trace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Outfit:wght@300;400&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap"
+      rel="stylesheet"
+    />
+    <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta name="neotarget-build" content="oak-6" />
+    <link rel="stylesheet" href="/styles.css?v=news-23" />
+    <script src="/doctor-detail.js?v=news-23" defer></script>
+    <script src="/news.js?v=news-23" defer></script>
+  </head>
+  <body class="news-page">
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-top">
+          <div class="brand">
+            <a href="/" class="brand-home" aria-label="Zur Startseite">
+              <img class="brand-logo" src="/assets/evoedge-logo.jpg" alt="EvoEdge" width="1024" height="341" />
+            </a>
+          </div>
+          <div class="header-actions">
+            <a href="/marken.html" class="header-link">Marken</a>
+            <a
+              id="nav-favoriten"
+              href="/favoriten.html"
+              class="header-link"
+              title="Favoriten"
+            >★ Favoriten</a>
+            <a
+              href="/marken.html?brand=Envarsus"
+              class="btn btn-envarsus"
+              title="Marken-Ranking: Envarsus nach Score"
+            >Envarsus</a>
+            <a
+              href="/marken.html?brand=Curosurf"
+              class="btn btn-curosurf"
+              title="Marken-Ranking: Curosurf nach Score"
+            >Curosurf</a>
+            <a href="/news.html" class="header-link is-current" aria-current="page">News</a>
+            <a href="/glossar.html" class="header-link">Glossar</a>
+            <a href="/usecases.html" class="header-link">Use Cases</a>
+            <button type="button" id="btn-logout" class="btn btn-ghost btn-logout" aria-label="Logout">Logout</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container news-main">
+      <header class="news-hero">
+        <p class="news-kicker">News</p>
+        <h1 class="news-title">Delta Trace</h1>
+        <p class="news-lead">
+          Veränderungen und Signale im Zeitfenster
+        </p>
+      </header>
+
+      <div
+        class="news-range-tabs"
+        role="tablist"
+        aria-label="Zeitintervall ab heute"
+        id="news-range-tabs"
+      >
+        <button type="button" class="news-range-tab" role="tab" id="tab-1w" data-range="1w" aria-controls="news-panel" aria-selected="true">1 Woche</button>
+        <button type="button" class="news-range-tab" role="tab" id="tab-2w" data-range="2w" aria-controls="news-panel" aria-selected="false" tabindex="-1">2 Wochen</button>
+        <button type="button" class="news-range-tab" role="tab" id="tab-1m" data-range="1m" aria-controls="news-panel" aria-selected="false" tabindex="-1">1 Monat</button>
+        <button type="button" class="news-range-tab" role="tab" id="tab-2m" data-range="2m" aria-controls="news-panel" aria-selected="false" tabindex="-1">2 Monate</button>
+        <button type="button" class="news-range-tab" role="tab" id="tab-6m" data-range="6m" aria-controls="news-panel" aria-selected="false" tabindex="-1">6 Monate</button>
+        <button type="button" class="news-range-tab" role="tab" id="tab-1y" data-range="1y" aria-controls="news-panel" aria-selected="false" tabindex="-1">1 Jahr</button>
+        <button type="button" class="news-range-tab" role="tab" id="tab-2y" data-range="2y" aria-controls="news-panel" aria-selected="false" tabindex="-1">2 Jahre</button>
+      </div>
+
+      <section
+        class="news-panel"
+        id="news-panel"
+        role="tabpanel"
+        aria-labelledby="tab-1w"
+      >
+        <p class="news-window" id="news-window" aria-live="polite"></p>
+
+        <div class="news-section" id="news-publications">
+          <div class="news-section-head">
+            <h2 class="news-section-title news-section-title--pubmed">
+              <img
+                class="news-section-pubmed-logo"
+                src="/assets/pubmed-logo.png"
+                alt="PubMed"
+                width="720"
+                height="258"
+                decoding="async"
+              />
+            </h2>
+          </div>
+          <p class="news-status" id="news-pub-status" aria-live="polite">PubMed-Einträge werden geladen…</p>
+          <div class="news-wait" id="news-pub-wait" hidden>
+            <span class="news-wait-spinner" role="status" aria-label="Wird geladen"></span>
+          </div>
+          <ol class="news-pub-list" id="news-pub-list" hidden></ol>
+          <nav class="news-pager" id="news-pub-pager" hidden aria-label="Seiten"></nav>
+          <div class="news-empty" id="news-pub-empty" hidden>
+            <p class="news-empty-title">Keine Publikationen in diesem Fenster</p>
+            <p class="news-empty-copy">
+              Im gewählten Zeitraum gibt es keine PubMed-Einträge.
+            </p>
+          </div>
+        </div>
+
+        <div class="news-section" id="news-media">
+          <div class="news-section-head">
+            <h2 class="news-section-title">Medienpräsenz</h2>
+          </div>
+          <p class="news-status" id="news-media-status" aria-live="polite">Medienpräsenz wird geladen…</p>
+          <div class="news-wait" id="news-media-wait" hidden>
+            <span class="news-wait-spinner" role="status" aria-label="Wird geladen"></span>
+          </div>
+          <ol class="news-pub-list" id="news-media-list" hidden></ol>
+          <nav class="news-pager" id="news-media-pager" hidden aria-label="Medienpräsenz Seiten"></nav>
+          <div class="news-empty" id="news-media-empty" hidden>
+            <p class="news-empty-title">Keine Medienpräsenz in diesem Fenster</p>
+            <p class="news-empty-copy">
+              Im gewählten Zeitraum gibt es keine Medienberichte.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="doctor-detail" class="doctor-detail" hidden>
+      <div class="doctor-detail-shell">
+        <aside
+          class="doctor-detail-panel"
+          role="complementary"
+          aria-labelledby="doctor-detail-title"
+        >
+          <div class="doctor-detail-actions">
+            <button type="button" id="doctor-detail-close" class="btn btn-secondary doctor-detail-close" aria-label="Details schließen">
+              Schließen
+            </button>
+          </div>
+          <header class="doctor-detail-header">
+            <div id="doctor-detail-photo-wrap" class="doctor-detail-photo-wrap" hidden>
+              <a id="doctor-detail-photo" class="doctor-detail-photo" hidden target="_blank" rel="noopener noreferrer"></a>
+            </div>
+            <div
+              class="doctor-detail-heading has-source-tip"
+              id="doctor-detail-heading"
+              title="Quelle: ÖÄK"
+              data-tip="Quelle: ÖÄK"
+            >
+              <h2 id="doctor-detail-title">–</h2>
+              <p id="doctor-detail-sub" class="doctor-detail-sub"></p>
+              <div id="doctor-detail-specialties" class="doctor-detail-specialties" hidden></div>
+            </div>
+            <span id="doctor-detail-age" class="doctor-detail-age" hidden></span>
+          </header>
+          <dl id="doctor-detail-fields" class="doctor-detail-fields"></dl>
+        </aside>
+      </div>
+    </div>
+
+    <div id="pubs-preview" class="pubs-preview" hidden>
+      <div class="pubs-preview-toolbar">
+        <button type="button" id="pubs-preview-close" class="btn btn-secondary" aria-label="Publikationen schließen">
+          Schließen
+        </button>
+      </div>
+      <aside class="pubs-preview-panel" role="complementary" aria-label="PubMed Publikationen">
+        <img
+          class="pubs-preview-logo"
+          src="/assets/pubmed-logo.png"
+          alt="PubMed"
+          width="720"
+          height="258"
+          decoding="async"
+        />
+        <ol id="pubs-preview-list" class="pubs-preview-list"></ol>
+      </aside>
+    </div>
+
+    <div id="social-preview" class="social-preview" hidden>
+      <div class="social-preview-toolbar">
+        <button type="button" id="social-preview-close" class="btn btn-secondary" aria-label="Preview schließen">
+          Schließen
+        </button>
+      </div>
+      <aside
+        class="social-preview-panel"
+        role="complementary"
+        aria-labelledby="social-preview-title"
+      >
+        <div id="social-preview-icon" class="social-preview-icon" aria-hidden="true"></div>
+        <p class="social-preview-kicker">Preview</p>
+        <h2 id="social-preview-title" class="social-preview-title">–</h2>
+        <p id="social-preview-host" class="social-preview-host"></p>
+        <p id="social-preview-url" class="social-preview-url"></p>
+        <div class="social-preview-actions">
+          <a
+            id="social-preview-open"
+            class="btn btn-primary social-preview-open"
+            href="#"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            In neuem Tab öffnen
+          </a>
+          <button type="button" id="social-preview-copy" class="btn btn-secondary">
+            Link kopieren
+          </button>
+        </div>
+        <p class="social-preview-note">
+          Externe Profile werden nicht eingebettet.
+        </p>
+      </aside>
+    </div>
+  </body>
+</html>
