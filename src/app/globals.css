@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #f3efe6;
+  --foreground: #1c1917;
+  --panel: #fffdf8;
+  --ink: #1f2933;
+  --accent: #0f766e;
+  --accent-dark: #115e59;
+  --line: #d6d3d1;
+}
+
+body {
+  color: var(--foreground);
+  background:
+    radial-gradient(ellipse 80% 50% at 10% -10%, #c7ebe4 0%, transparent 55%),
+    radial-gradient(ellipse 60% 40% at 100% 0%, #e7d7b8 0%, transparent 50%),
+    linear-gradient(180deg, #f7f3ea 0%, #ebe4d7 100%);
+  min-height: 100vh;
+  font-family: "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+h3,
+.brand {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+.panel {
+  background: color-mix(in srgb, var(--panel) 92%, white);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(28, 25, 23, 0.05);
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.45s ease-out both;
+}

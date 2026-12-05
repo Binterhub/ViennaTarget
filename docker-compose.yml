@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hcp
+      POSTGRES_PASSWORD: hcp
+      POSTGRES_DB: hcp_link_validator
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  web:
+    build: .
+    command: npm run start -- -p 3457
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://hcp:hcp@db:5432/hcp_link_validator
+      PORT: 3457
+    ports:
+      - "3457:3457"
+    depends_on:
+      - db
+
+  worker:
+    build: .
+    command: npm run worker
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://hcp:hcp@db:5432/hcp_link_validator
+    depends_on:
+      - db
+
+volumes:
+  pgdata:
