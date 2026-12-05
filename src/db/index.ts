@@ -2,21 +2,27 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
 
-const connectionString =
-  process.env.DATABASE_URL ??
-  "postgres://hcp:hcp@127.0.0.1:5432/hcp_link_validator";
+function getDatabaseUrl() {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url) {
+    throw new Error("DATABASE_URL is not configured");
+  }
+  return url;
+}
 
 const globalForDb = globalThis as unknown as {
   sql?: ReturnType<typeof postgres>;
 };
 
-export const sql =
-  globalForDb.sql ??
-  postgres(connectionString, {
+function createClient() {
+  return postgres(getDatabaseUrl(), {
     max: 10,
     idle_timeout: 20,
     prepare: false,
   });
+}
+
+export const sql = globalForDb.sql ?? createClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForDb.sql = sql;

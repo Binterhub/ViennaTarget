@@ -3,9 +3,22 @@ import { cookies } from "next/headers";
 
 const COOKIE_NAME = "hcp_session";
 
+function requireEnv(name: "SESSION_SECRET" | "APP_PASSWORD"): string {
+  const value = process.env[name]?.trim();
+  if (!value) {
+    throw new Error(`${name} is not configured`);
+  }
+  return value;
+}
+
 function getSecret() {
-  const secret = process.env.SESSION_SECRET || process.env.APP_PASSWORD || "dev-secret-change-me";
-  return new TextEncoder().encode(secret);
+  return new TextEncoder().encode(requireEnv("SESSION_SECRET"));
+}
+
+export function isAuthConfigured() {
+  return Boolean(
+    process.env.SESSION_SECRET?.trim() && process.env.APP_PASSWORD?.trim()
+  );
 }
 
 export async function createSessionToken() {
@@ -42,6 +55,7 @@ export async function clearSessionCookie() {
 }
 
 export async function getSession() {
+  if (!process.env.SESSION_SECRET?.trim()) return null;
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;
   if (!token) return null;
@@ -49,7 +63,7 @@ export async function getSession() {
 }
 
 export function checkPassword(password: string) {
-  const expected = process.env.APP_PASSWORD || "hcp-dev";
+  const expected = requireEnv("APP_PASSWORD");
   return password === expected;
 }
 

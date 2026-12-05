@@ -4,8 +4,8 @@ import { jwtVerify } from "jose";
 const PUBLIC = ["/login", "/api/auth/login"];
 
 function getSecret() {
-  const secret =
-    process.env.SESSION_SECRET || process.env.APP_PASSWORD || "dev-secret-change-me";
+  const secret = process.env.SESSION_SECRET?.trim();
+  if (!secret) return null;
   return new TextEncoder().encode(secret);
 }
 
@@ -19,6 +19,19 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
+  const secret = getSecret();
+  if (!secret) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "SESSION_SECRET is not configured" },
+        { status: 503 }
+      );
+    }
+    const url = req.nextUrl.clone();
+    url.pathname = "/login";
+    return NextResponse.redirect(url);
+  }
+
   const token = req.cookies.get("hcp_session")?.value;
   if (!token) {
     if (pathname.startsWith("/api/")) {
@@ -30,7 +43,7 @@ export async function middleware(req: NextRequest) {
   }
 
   try {
-    await jwtVerify(token, getSecret());
+    await jwtVerify(token, secret);
     return NextResponse.next();
   } catch {
     if (pathname.startsWith("/api/")) {

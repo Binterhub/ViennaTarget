@@ -53,7 +53,8 @@ Optionaler dedizierter Worker (Railway/Produktion empfohlen). Ohne Worker treibt
 npm run worker
 ```
 
-Login-Passwort: Wert aus `APP_PASSWORD` (Default lokal: `hcp-dev`).
+Login-Passwort: Wert aus `APP_PASSWORD` (Pflicht, kein Default im Code).
+`SESSION_SECRET` und `DATABASE_URL` sind ebenfalls Pflichtvariablen.
 
 ### Docker Compose
 

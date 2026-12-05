@@ -2,18 +2,33 @@ import { NextResponse } from "next/server";
 import {
   checkPassword,
   createSessionToken,
+  isAuthConfigured,
   setSessionCookie,
 } from "@/lib/auth";
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { password?: string };
-  if (!body.password || !checkPassword(body.password)) {
+  if (!isAuthConfigured()) {
     return NextResponse.json(
-      { error: "Ungültiges Passwort" },
-      { status: 401 }
+      { error: "APP_PASSWORD und SESSION_SECRET müssen gesetzt sein" },
+      { status: 503 }
     );
   }
-  const token = await createSessionToken();
-  await setSessionCookie(token);
-  return NextResponse.json({ ok: true });
+
+  const body = (await req.json().catch(() => ({}))) as { password?: string };
+  try {
+    if (!body.password || !checkPassword(body.password)) {
+      return NextResponse.json(
+        { error: "Ungültiges Passwort" },
+        { status: 401 }
+      );
+    }
+    const token = await createSessionToken();
+    await setSessionCookie(token);
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Authentifizierung ist nicht konfiguriert" },
+      { status: 503 }
+    );
+  }
 }
