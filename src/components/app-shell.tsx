@@ -36,7 +36,7 @@ export function AppShell({
             </Link>
             {mockMode ? (
               <p className="text-xs text-amber-800">
-                Mock-Modus aktiv (kein EXPERTMED_API_KEY)
+                Mock-Modus aktiv — Sample-Ärzte, keine Live-Expertmed-Daten
               </p>
             ) : null}
           </div>

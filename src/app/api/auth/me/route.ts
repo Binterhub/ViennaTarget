@@ -9,6 +9,7 @@ export async function GET() {
   }
   return NextResponse.json({
     authenticated: true,
-    mockMode: isMockMode(),
+    // UI banner: prefer mock when forced/no key; live preview still sets mock=true on auth fallback
+    mockMode: isMockMode() || process.env.EXPERTMED_USE_MOCK === "true",
   });
 }

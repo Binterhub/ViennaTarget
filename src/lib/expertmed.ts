@@ -108,8 +108,18 @@ function hasApiKey() {
   return Boolean(process.env.EXPERTMED_API_KEY?.trim());
 }
 
+function envForcesMock() {
+  const v = process.env.EXPERTMED_USE_MOCK?.trim().toLowerCase();
+  return v === "1" || v === "true" || v === "yes";
+}
+
+/** True when the app should prefer sample doctors (no live Expertmed calls). */
 export function isMockMode() {
-  return !hasApiKey();
+  return envForcesMock() || !hasApiKey();
+}
+
+function mockSearch(filters: DoctorSearchFilters, limit: number) {
+  return applyLocalFilters(MOCK_DOCTORS, filters).slice(0, limit);
 }
 
 async function fetchToken(): Promise<string> {
@@ -217,37 +227,52 @@ export async function searchDoctors(
   const limit = Math.min(Math.max(filters.limit ?? 50, 1), 500);
 
   if (isMockMode()) {
-    const doctors = applyLocalFilters(MOCK_DOCTORS, filters).slice(0, limit);
-    return { doctors, mock: true };
+    return { doctors: mockSearch(filters, limit), mock: true };
   }
 
-  const token = await fetchToken();
-  const body = buildSearchBody(filters);
-  const res = await fetch(
-    `${BASE_URL}/api/doctorsearch?skip=0&take=${limit}`,
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
+  try {
+    const token = await fetchToken();
+    const body = buildSearchBody(filters);
+    const res = await fetch(
+      `${BASE_URL}/api/doctorsearch?skip=0&take=${limit}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      }
+    );
+
+    if (!res.ok) {
+      // Auth/config problems → sample data so the UI stays usable
+      if (res.status === 401 || res.status === 403) {
+        return { doctors: mockSearch(filters, limit), mock: true };
+      }
+      throw new Error(`Doctorsearch fehlgeschlagen (${res.status})`);
     }
-  );
 
-  if (!res.ok) {
-    throw new Error(`Doctorsearch fehlgeschlagen (${res.status})`);
+    const data = await res.json();
+    const rawList: Doctor[] = Array.isArray(data)
+      ? data
+      : Array.isArray(data?.results)
+        ? data.results
+        : [];
+
+    const doctors = applyLocalFilters(rawList, filters);
+    return { doctors, mock: false };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (
+      /API-Key abgelehnt|EXPERTMED_API_KEY fehlt|401|403|Token-Anfrage/i.test(
+        message
+      )
+    ) {
+      return { doctors: mockSearch(filters, limit), mock: true };
+    }
+    throw err;
   }
-
-  const data = await res.json();
-  const rawList: Doctor[] = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.results)
-      ? data.results
-      : [];
-
-  const doctors = applyLocalFilters(rawList, filters);
-  return { doctors, mock: false };
 }
 
 export function extractUrlsForDoctor(

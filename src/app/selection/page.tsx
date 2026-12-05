@@ -105,7 +105,7 @@ export default function SelectionPage() {
       return;
     }
     setPreview(data);
-    setMockMode(Boolean(data.mock));
+    if (data.mock) setMockMode(true);
   }
 
   async function startJob() {
