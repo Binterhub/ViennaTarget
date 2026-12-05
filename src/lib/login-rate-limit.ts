@@ -7,8 +7,8 @@ type Bucket = {
 const buckets = new Map<string, Bucket>();
 
 const WINDOW_MS = Number(process.env.LOGIN_WINDOW_MS || 15 * 60_000);
-const MAX_FAILURES = Number(process.env.LOGIN_MAX_FAILURES || 8);
-const LOCKOUT_MS = Number(process.env.LOGIN_LOCKOUT_MS || 15 * 60_000);
+const MAX_FAILURES = Number(process.env.LOGIN_MAX_FAILURES || 5);
+const LOCKOUT_MS = Number(process.env.LOGIN_LOCKOUT_MS || 30 * 60_000);
 
 function getBucket(key: string): Bucket {
   const now = Date.now();

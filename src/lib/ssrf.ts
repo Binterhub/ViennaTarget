@@ -38,6 +38,9 @@ function isPrivateIpv6(ip: string): boolean {
   if (normalized === "::1") return true;
   if (normalized.startsWith("fc") || normalized.startsWith("fd")) return true;
   if (normalized.startsWith("fe80")) return true;
+  // IPv4-mapped IPv6 (:ffff:a.b.c.d)
+  const mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped?.[1]) return isPrivateIpv4(mapped[1]);
   return false;
 }
 
@@ -58,6 +61,9 @@ export async function resolvePinnedTarget(rawUrl: string): Promise<PinnedTarget>
 
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("Nur http/https erlaubt");
+  }
+  if (url.username || url.password) {
+    throw new Error("URL mit Credentials blockiert (SSRF)");
   }
 
   const hostname = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();

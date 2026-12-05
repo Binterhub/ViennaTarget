@@ -56,15 +56,9 @@ npm run worker
 Login-Passwort: Wert aus `APP_PASSWORD` (Pflicht, kein Default im Code).
 `SESSION_SECRET` und `DATABASE_URL` sind ebenfalls Pflichtvariablen.
 
-### Docker Compose
+### Datenbank lokal
 
-Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` and `DATABASE_URL` in `.env` (no defaults in compose), then:
-
-```bash
-docker compose up --build
-```
-
-Services: `web`, `worker`, `db`.
+Stelle PostgreSQL selbst bereit und setze `DATABASE_URL` in `.env`. Es liegt absichtlich **keine** `docker-compose.yml` mit Zugangsdaten im Repo.
 
 ## Railway
 
