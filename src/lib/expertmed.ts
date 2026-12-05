@@ -130,8 +130,7 @@ async function fetchToken(): Promise<string> {
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Token-Anfrage fehlgeschlagen (${res.status}): ${body}`);
+    throw new Error(`Token-Anfrage fehlgeschlagen (${res.status})`);
   }
 
   const data = (await res.json()) as {
@@ -228,8 +227,7 @@ export async function searchDoctors(
   );
 
   if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Doctorsearch fehlgeschlagen (${res.status}): ${text}`);
+    throw new Error(`Doctorsearch fehlgeschlagen (${res.status})`);
   }
 
   const data = await res.json();

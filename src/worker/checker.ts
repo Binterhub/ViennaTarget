@@ -1,6 +1,6 @@
 import { imageSize } from "image-size";
 import { getLinkTypeMeta } from "@/lib/link-types";
-import { assertSafeUrl } from "@/lib/ssrf";
+import { fetchPinned, resolvePinnedTarget } from "@/lib/ssrf";
 
 export type CheckResult = {
   status:
@@ -23,7 +23,15 @@ const MAX_REDIRECTS = 5;
 const DEFAULT_TIMEOUT_MS = 12_000;
 const MAX_DOWNLOAD_BYTES = 1_500_000;
 
-function looksLikeCaptcha(bodySnippet: string, headers: Headers): boolean {
+type HeaderReader = { get(name: string): string | null };
+type ReadableResponse = {
+  headers: HeaderReader;
+  // undici/DOM stream generics differ; treat body as opaque readable
+  body: { getReader(): ReadableStreamDefaultReader<Uint8Array> } | null;
+  arrayBuffer(): Promise<ArrayBuffer>;
+};
+
+function looksLikeCaptcha(bodySnippet: string, headers: HeaderReader): boolean {
   const server = (headers.get("server") || "").toLowerCase();
   const cf = headers.get("cf-mitigated") || headers.get("cf-challenge");
   if (cf) return true;
@@ -38,7 +46,7 @@ function looksLikeCaptcha(bodySnippet: string, headers: Headers): boolean {
 }
 
 async function readLimited(
-  res: Response,
+  res: ReadableResponse,
   limit = MAX_DOWNLOAD_BYTES
 ): Promise<Buffer> {
   if (!res.body) {
@@ -88,13 +96,13 @@ export async function checkUrl(
 
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const safe = await assertSafeUrl(current);
+      const pinned = await resolvePinnedTarget(current);
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-      let res: Response;
+      let res: Awaited<ReturnType<typeof fetchPinned>>;
       try {
-        res = await fetch(safe.toString(), {
+        res = await fetchPinned(pinned, {
           method: "GET",
           redirect: "manual",
           signal: controller.signal,

@@ -1,11 +1,19 @@
 import dns from "node:dns/promises";
 import net from "node:net";
+import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from "undici";
 
 const BLOCKED_HOSTNAMES = new Set([
   "localhost",
   "metadata.google.internal",
   "metadata.google",
 ]);
+
+export type PinnedTarget = {
+  url: URL;
+  hostname: string;
+  pinnedIp: string;
+  family: 4 | 6;
+};
 
 function ipToLong(ip: string): number | null {
   if (!net.isIPv4(ip)) return null;
@@ -15,7 +23,6 @@ function ipToLong(ip: string): number | null {
 function isPrivateIpv4(ip: string): boolean {
   const n = ipToLong(ip);
   if (n === null) return true;
-  // 0.0.0.0/8, 10/8, 127/8, 169.254/16, 172.16/12, 192.168/16, 100.64/10
   if ((n & 0xff000000) === 0x00000000) return true;
   if ((n & 0xff000000) === 0x0a000000) return true;
   if ((n & 0xff000000) === 0x7f000000) return true;
@@ -40,7 +47,8 @@ export function isBlockedIp(ip: string): boolean {
   return true;
 }
 
-export async function assertSafeUrl(rawUrl: string): Promise<URL> {
+/** Resolve and validate URL; pin the IP used for the subsequent connection. */
+export async function resolvePinnedTarget(rawUrl: string): Promise<PinnedTarget> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -61,25 +69,62 @@ export async function assertSafeUrl(rawUrl: string): Promise<URL> {
     if (isBlockedIp(hostname)) {
       throw new Error("Private IP blockiert (SSRF)");
     }
-    return url;
+    return {
+      url,
+      hostname,
+      pinnedIp: hostname,
+      family: net.isIPv6(hostname) ? 6 : 4,
+    };
   }
 
-  let addresses: { address: string; family: number }[];
+  let lookup: { address: string; family: number };
   try {
-    addresses = await dns.lookup(hostname, { all: true, verbatim: true });
+    lookup = await dns.lookup(hostname, { verbatim: true });
   } catch {
     throw new Error("DNS-Auflösung fehlgeschlagen");
   }
 
-  if (!addresses.length) {
-    throw new Error("DNS ohne Ergebnis");
+  if (isBlockedIp(lookup.address)) {
+    throw new Error("Aufgelöste IP ist privat (SSRF)");
   }
 
-  for (const addr of addresses) {
-    if (isBlockedIp(addr.address)) {
-      throw new Error("Aufgelöste IP ist privat (SSRF)");
-    }
-  }
+  return {
+    url,
+    hostname,
+    pinnedIp: lookup.address,
+    family: lookup.family === 6 ? 6 : 4,
+  };
+}
 
-  return url;
+/** @deprecated use resolvePinnedTarget + fetchPinned */
+export async function assertSafeUrl(rawUrl: string): Promise<URL> {
+  const target = await resolvePinnedTarget(rawUrl);
+  return target.url;
+}
+
+function pinnedAgent(target: PinnedTarget) {
+  return new Agent({
+    connect: {
+      servername: target.hostname,
+      lookup: (_hostname, _options, callback) => {
+        callback(null, target.pinnedIp, target.family);
+      },
+    },
+  });
+}
+
+/** Fetch using the pinned IP from resolvePinnedTarget (blocks DNS rebinding). */
+export async function fetchPinned(
+  target: PinnedTarget,
+  init: UndiciRequestInit = {}
+) {
+  const dispatcher = pinnedAgent(target);
+  try {
+    return await undiciFetch(target.url.toString(), {
+      ...init,
+      dispatcher,
+    });
+  } finally {
+    await dispatcher.close();
+  }
 }

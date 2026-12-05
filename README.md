@@ -58,6 +58,8 @@ Login-Passwort: Wert aus `APP_PASSWORD` (Pflicht, kein Default im Code).
 
 ### Docker Compose
 
+Set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` and `DATABASE_URL` in `.env` (no defaults in compose), then:
+
 ```bash
 docker compose up --build
 ```

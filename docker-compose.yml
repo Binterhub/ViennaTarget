@@ -1,10 +1,11 @@
+# Local/dev only. Credentials come from .env — never commit real secrets.
 services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: hcp
-      POSTGRES_PASSWORD: hcp
-      POSTGRES_DB: hcp_link_validator
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-hcp_link_validator}
     ports:
       - "5432:5432"
     volumes:
@@ -15,7 +16,7 @@ services:
     command: npm run start -- -p 3457
     env_file: .env
     environment:
-      DATABASE_URL: postgres://hcp:hcp@db:5432/hcp_link_validator
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
       PORT: 3457
     ports:
       - "3457:3457"
@@ -27,7 +28,7 @@ services:
     command: npm run worker
     env_file: .env
     environment:
-      DATABASE_URL: postgres://hcp:hcp@db:5432/hcp_link_validator
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
     depends_on:
       - db
 
