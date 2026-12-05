@@ -113,7 +113,8 @@ export function isMockMode() {
 }
 
 async function fetchToken(): Promise<string> {
-  if (!hasApiKey()) {
+  const apiKey = process.env.EXPERTMED_API_KEY?.trim();
+  if (!apiKey) {
     throw new Error("EXPERTMED_API_KEY fehlt");
   }
 
@@ -121,15 +122,22 @@ async function fetchToken(): Promise<string> {
     return cachedToken.token;
   }
 
+  // Empty POST body; do not set Content-Length manually (fetch owns that).
   const res = await fetch(`${BASE_URL}/api/auth/token`, {
     method: "POST",
     headers: {
-      "X-API-Key": process.env.EXPERTMED_API_KEY!,
-      "Content-Length": "0",
+      "X-API-Key": apiKey,
+      Accept: "application/json",
     },
+    body: "",
   });
 
   if (!res.ok) {
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(
+        "Expertmed hat den API-Key abgelehnt (401/403). Bitte EXPERTMED_API_KEY in den Secrets prüfen."
+      );
+    }
     throw new Error(`Token-Anfrage fehlgeschlagen (${res.status})`);
   }
 
@@ -137,12 +145,14 @@ async function fetchToken(): Promise<string> {
     token?: string;
     access_token?: string;
     accessToken?: string;
+    jwt?: string;
     expiresIn?: number;
     expires_in?: number;
   };
 
-  const token = data.token ?? data.access_token ?? data.accessToken;
-  if (!token) {
+  const token =
+    data.token ?? data.access_token ?? data.accessToken ?? data.jwt;
+  if (!token || typeof token !== "string") {
     throw new Error("Token-Antwort ohne JWT");
   }
 
