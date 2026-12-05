@@ -122,14 +122,13 @@ async function fetchToken(): Promise<string> {
     return cachedToken.token;
   }
 
-  // Empty POST body; do not set Content-Length manually (fetch owns that).
+  // No body: empty string bodies become text/plain and Expertmed returns 415.
   const res = await fetch(`${BASE_URL}/api/auth/token`, {
     method: "POST",
     headers: {
       "X-API-Key": apiKey,
       Accept: "application/json",
     },
-    body: "",
   });
 
   if (!res.ok) {
