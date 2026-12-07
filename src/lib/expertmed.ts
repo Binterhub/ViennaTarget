@@ -150,22 +150,31 @@ async function fetchToken(): Promise<string> {
     throw new Error(`Token-Anfrage fehlgeschlagen (${res.status})`);
   }
 
-  const data = (await res.json()) as {
-    token?: string;
-    access_token?: string;
-    accessToken?: string;
-    jwt?: string;
-    expiresIn?: number;
-    expires_in?: number;
-  };
+  const data = (await res.json()) as Record<string, unknown>;
+  const nested =
+    data && typeof data === "object"
+      ? ((data.data as Record<string, unknown> | undefined) ??
+        (data.result as Record<string, unknown> | undefined) ??
+        (data.value as Record<string, unknown> | undefined))
+      : undefined;
 
-  const token =
-    data.token ?? data.access_token ?? data.accessToken ?? data.jwt;
-  if (!token || typeof token !== "string") {
+  const candidates = [
+    data.token,
+    data.access_token,
+    data.accessToken,
+    data.jwt,
+    nested?.token,
+    nested?.access_token,
+    nested?.accessToken,
+    nested?.jwt,
+  ];
+  const token = candidates.find((v): v is string => typeof v === "string" && v.length > 0);
+  if (!token) {
     throw new Error("Token-Antwort ohne JWT");
   }
 
-  const ttlSec = data.expiresIn ?? data.expires_in ?? 3600;
+  const ttlRaw = data.expiresIn ?? data.expires_in ?? nested?.expiresIn ?? nested?.expires_in;
+  const ttlSec = typeof ttlRaw === "number" && ttlRaw > 0 ? ttlRaw : 3600;
   cachedToken = { token, expiresAt: Date.now() + ttlSec * 1000 };
   return token;
 }
@@ -239,6 +248,7 @@ export async function searchDoctors(
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
+          Accept: "application/json",
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
@@ -246,8 +256,13 @@ export async function searchDoctors(
     );
 
     if (!res.ok) {
-      // Auth/config problems → sample data so the UI stays usable
-      if (res.status === 401 || res.status === 403) {
+      // Auth or upstream outage → sample data so selection UI stays usable
+      if (
+        res.status === 401 ||
+        res.status === 403 ||
+        res.status >= 500
+      ) {
+        cachedToken = null;
         return { doctors: mockSearch(filters, limit), mock: true };
       }
       throw new Error(`Doctorsearch fehlgeschlagen (${res.status})`);
@@ -258,17 +273,20 @@ export async function searchDoctors(
       ? data
       : Array.isArray(data?.results)
         ? data.results
-        : [];
+        : Array.isArray(data?.data)
+          ? data.data
+          : [];
 
     const doctors = applyLocalFilters(rawList, filters);
     return { doctors, mock: false };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (
-      /API-Key abgelehnt|EXPERTMED_API_KEY fehlt|401|403|Token-Anfrage/i.test(
+      /API-Key abgelehnt|EXPERTMED_API_KEY fehlt|401|403|500|502|503|Token-Anfrage|Doctorsearch fehlgeschlagen/i.test(
         message
       )
     ) {
+      cachedToken = null;
       return { doctors: mockSearch(filters, limit), mock: true };
     }
     throw err;
